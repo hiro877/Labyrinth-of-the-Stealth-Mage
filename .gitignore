@@ -1,0 +1,133 @@
+### Unity (core)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Cc]rash[Ss]Reports/
+sysinfo.txt
+
+# IDE / tooling
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.suo
+*.user
+*.userprefs
+*.csproj
+*.sln
+*.unityproj
+*.booproj
+*.pidb
+*.svd
+
+# Unity cache / auto-generated
+/[Ll]ibrary/PackageCache/
+/[Ll]ibrary/ShaderCache/
+/[Ll]ibrary/Artifacts/
+/[Ll]ibrary/ScriptAssemblies/
+/[Ll]ibrary/com.unity.addressables/
+/[Ll]ibrary/bee/
+/[Ll]ibrary/PlayerDataCache/
+
+# Addressables (ビルド成果物は追わない)
+[Aa]ssets/StreamingAssets/aa/
+
+# TextMesh Pro (インポート済みメッシュ等の生成物)
+[Aa]ssets/TextMesh Pro/*/Resources/Font Assets/*.asset
+[Aa]ssets/TextMesh Pro/*/Resources/Sprite Assets/*.asset
+
+# Platform-specific build outputs
+*.apk
+*.aab
+*.obb
+*.ipa
+*.xcworkspace
+*.xcuserstate
+*.dSYM.zip
+.gradle/
+gradle/
+exportedObj/
+*.app
+*.exe
+*.dll
+*.so
+*.dylib
+
+# OS 雑多
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Icon?
+
+### ここから “大容量・誤コミット対策” (必要に応じて採用)
+
+# 1) 生素材の動画・音声を基本除外（※ゲーム内で使用する最終素材は除外フォルダを分ける運用がおすすめ）
+#    例: /MediaRaw や /Reference に撮影素材・BGMのWAV/プロジェクトファイルなどを置く
+/MediaRaw/**
+/Reference/**
+
+# よくある動画・音声の拡張子（Raw想定）
+*.mkv
+*.mp4
+*.mov
+*.avi
+*.wmv
+*.webm
+*.m4v
+*.m4a
+*.wav
+*.aif
+*.aiff
+*.flac
+*.aac
+*.ogg
+*.mp3
+
+# DAW / 映像編集プロジェクト（Premiere/Resolve/AfterEffects/Logic/FL等）
+*.prproj
+*.pproj
+*.aep
+*.drp
+*.logicx
+*.band
+*.aup
+*.als
+*.flp
+*.cpr
+*.rpp
+
+# 2) アーカイブ・一時データ
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.tmp
+*.bak
+*.old
+
+# 3) 参考資料・外部配布物を固め置きする場合（例: /External）
+/External/**
+
+### 注意
+# - Unity は Assets/ 内の *.meta を必ず必要とします。*.meta を “絶対に無視しない” こと！
+# - Packages/manifest.json と Packages/packages-lock.json、ProjectSettings/ は基本コミット推奨。
+# - ゲーム内で使う最終素材（例: Assets/Audio/、Assets/Movies/ の *.mp3/*.mp4 など）は
+#   Raw素材とフォルダを分けて、こちらはコミット or LFS運用にするのが安全です。
+
+# 生素材をプロジェクト直下に集約
+/MediaRaw/**
+/Reference/**
+/External/**
+
+# （注意）Assets/ 配下は無視しない。*.meta も絶対に無視しない。
+# 既出の Unity 基本ignore（Library, Temp, Build 等）はそのまま利用
+Assets/StreamingAssets/*
+Assets/MMD4Mecanim/
+Assets/9999_Others/MMD
