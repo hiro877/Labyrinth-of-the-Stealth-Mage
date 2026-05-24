@@ -32,7 +32,6 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
@@ -90,7 +89,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7406570071607113968}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8d863840602d78442a3377ec223c21d5, type: 3}
+  m_Script: {fileID: 11500000, guid: 8a557de13a95a704986827d3aa9c9f1d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   EveryCalcurationTime: 0.5

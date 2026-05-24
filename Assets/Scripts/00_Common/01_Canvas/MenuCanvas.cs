@@ -16,8 +16,8 @@ public class MenuCanvas : MonoBehaviour
     [SerializeField] private GameObject firstSelect;
     // [SerializeField] private AudioSource audioSource;
     // [SerializeField] private AudioClip cameraShutter;
-    [SerializeField] private GameObject[] menuCanvasObjects;
-    [SerializeField] private Button firstSellectButton;
+    // [SerializeField] private GameObject[] menuCanvasObjects;
+    // [SerializeField] private Button firstSellectButton;
     // private Button previousSellectedButton = null; // Focus hiro
 
     /* Panel For Menu Buttons */
@@ -26,15 +26,15 @@ public class MenuCanvas : MonoBehaviour
 
     // private bool isShareButton = false;
 
-    private void Start() {
-        menuCanvasObjects = new GameObject[transform.childCount];
+    // private void Start() {
+    //     menuCanvasObjects = new GameObject[transform.childCount];
 
-        for (int i = 0; i < transform.childCount; i++)
-        {
-            menuCanvasObjects[i] = transform.GetChild(i).gameObject;
-        }
-        // TakePhoto();
-    }
+    //     for (int i = 0; i < transform.childCount; i++)
+    //     {
+    //         menuCanvasObjects[i] = transform.GetChild(i).gameObject;
+    //     }
+    //     // TakePhoto();
+    // }
 
     private void Update() {
         // Debug.Log(isShareButton);

@@ -42,6 +42,7 @@ public class Player
     internal bool isPause { private get; set; } = false;
     internal Animator animatorTemp = null;
     internal Vector2 futuerInputVec { private get; set; } = Vector2.zero;
+    private float enterDoorReleaseTime = 0f;
 
     /* SoundMNG From External Library */
     private float FadeInTime = 0.5f;
@@ -149,9 +150,10 @@ public class Player
         stateMachine.SendEvent((int)StateEventId.IgnoreInput);
     }
 
-    public void EnterDoor(){
+    public void EnterDoor(float minimumWaitSeconds = 0f){
         audio.Stop();
         inputVec = Vector2.zero;
+        enterDoorReleaseTime = Time.time + Mathf.Max(0f, minimumWaitSeconds);
         stateMachine.SendEvent((int)StateEventId.EnterDoor);
     }
 
@@ -240,6 +242,15 @@ public class Player
             // }
             
             // Context.AudioUpdate();
+            if(Time.time < Context.enterDoorReleaseTime){
+                return;
+            }
+
+            if(Context.animatorTemp == null){
+                Context.inputVec=Context.futuerInputVec;
+                return;
+            }
+
             if(Context.animatorTemp.GetCurrentAnimatorStateInfo(0).normalizedTime > 1f){
                 Context.inputVec=Context.futuerInputVec;
             }

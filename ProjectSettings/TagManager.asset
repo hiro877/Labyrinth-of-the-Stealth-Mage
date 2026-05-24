@@ -13,6 +13,7 @@ TagManager:
   - Enemies
   - DoorShutter
   - PlayerCircle
+  - Dialog
   layers:
   - Default
   - TransparentFX
@@ -23,7 +24,7 @@ TagManager:
   - Player
   - Collider0F1F
   - Movingwalls
-  - 
+  - Enemy
   - 
   - 
   - 

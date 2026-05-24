@@ -69,7 +69,7 @@ public class CanvasManagerCP : MonoBehaviour
     private bool isShareButton = false;
 
     /* GameCanvas */
-#if UNITY_STANDALONE
+#if UNITY_STANDALONE || UNITY_WEBGL
     private GameObject echoChamber;
     private GameObject joystick;
     private GameObject settingButton;
@@ -88,7 +88,7 @@ public class CanvasManagerCP : MonoBehaviour
     [SerializeField] private TMP_Dropdown difficultyDropdown;
 #endif
 
-#if UNITY_STANDALONE
+#if UNITY_STANDALONE || UNITY_WEBGL
     private void Awake() {
         //スタンドアロンプラットフォーム（Mac OS X, Windows, Linux）
         /* Disable EchoChamber and Joystick */
@@ -162,7 +162,7 @@ public class CanvasManagerCP : MonoBehaviour
                 //     // firstSellectButton.Select();
                 //     return;
                 // }
-#if UNITY_STANDALONE
+#if UNITY_STANDALONE || UNITY_WEBGL
                 // if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown("joystick button 0")){
                 //     echoChamberController.OnClickCP();
                 // }

@@ -1,0 +1,26 @@
+tattoqq9
+
+■Font
+- Noto Sans Japanese
+  https://fonts.google.com/noto/specimen/Noto+Sans+JP
+
+- Roboto
+  https://fonts.google.com/specimen/Roboto
+
+■BGM
+- MusMus
+  https://musmus.main.jp/info.html
+
+- うしろからなにかが近づいてくる written by 東雄アモ
+  https://dova-s.jp/bgm/detail/11483
+
+■SE
+- Stab_Knife_00.wav
+  https://freesound.org/people/LittleRobotSoundFactory/sounds/270476/
+
+- 効果音ラボ
+  https://soundeffect-lab.info/sound/button/
+
+■Icon
+- Game UI Assets
+  https://free-ui-assets.yurinchi2525.com/

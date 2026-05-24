@@ -6,28 +6,25 @@ using UnityEngine.Tilemaps;
 
 public class Enemy1
 {
-    private enum MoveStateId
-    {
-        Init,
-        Neutral,
-        Pause,
-        Stop,
-    }
+    private const float ARRIVAL_DISTANCE = 0.05f;
+    private const float DIRECT_CHASE_ARRIVAL_DISTANCE = 0.005f;
+
     private Enemy1Controller enemy1Controller;
     // private float moveSpeed = 0;
     private int findPathMaxIndex = 100;
     // private Pathfinding pathfinding;
     // private ImtStateMachine<EnemyA> stateMachine;
     private List<Vector2> pathVectorList;
+    private int pathStartIndex;
     private int currentPathIndex;
     private int2 sourcePos;
     private int2 targetPos;
     private Vector3 gridOffsetVec3;
-    private MoveStateId moveStateId = MoveStateId.Init;
     private EnemyAnimationComponent animation;
     private GenericAnimState animState;
     private Vector2 didntFindPathVec = new Vector2(0.01f, 0.01f);
     private bool isFoundPath = false;
+    private bool isDirectChase = false;
 
     public Enemy1(Enemy1Controller enemy1Controller, int2 gridOffset,
                 Animator animator, 
@@ -49,7 +46,10 @@ public class Enemy1
     }
 
     public bool Chase(){
-        if(isFoundPath){
+        if(isDirectChase){
+            DirectChaseMovement();
+        }
+        else if(isFoundPath){
             AStarMovement();
         }
         else{
@@ -62,6 +62,10 @@ public class Enemy1
 
         GameUtils.GetXY(enemyPos, gridOffsetVec3, out sourcePos);
         GameUtils.GetXY(playerPos, gridOffsetVec3, out targetPos);
+        if(sourcePos.Equals(targetPos)){
+            SetDirectChase();
+            return;
+        }
         // Debug.Log(enemyPos + ", " +   playerPos + ": " + sourcePos + ", " +   targetPos);
         List<Vector2> targetVectorList = pathfinding.FindPath(sourcePos, targetPos);
         // Debug.Log("<color=yellow>targetVectorList.Count = " +   targetVectorList.Count + "</color>");
@@ -83,28 +87,25 @@ public class Enemy1
 
     private void AStarMovement() {
         if (pathVectorList != null) {
-            Vector2 targetPosition = pathVectorList[currentPathIndex];
+            Vector2 targetPosition = pathVectorList[currentPathIndex + pathStartIndex];
             Vector2 sourcePosition = enemy1Controller.transform.position; 
+            Vector2 relativePos = targetPosition - sourcePosition;
 
-            if (Vector2.Distance(sourcePosition, targetPosition) > 0.05f) {
+            if (relativePos.magnitude > ARRIVAL_DISTANCE) {
                 // Debug.Log("targetPosition " + targetPosition + " sourcePosition" + sourcePosition + " " + Vector2.Distance(sourcePosition, targetPosition) + ", moveStateId: " + moveStateId);
 
-                switch (moveStateId)
-                {
-                    case MoveStateId.Init:
-                        Vector2 relativePos = targetPosition - sourcePosition;
-                        enemy1Controller.rb2D.linearVelocity = relativePos*enemy1Controller.moveSpeed;
-                        // enemy1Controller.rb2D.MovePosition(relativePos);
-                        animState = animation.MovingAnimation(animState, relativePos);
-                        moveStateId = MoveStateId.Neutral;
-                        break;
-                    default:
-                        break;
-                }
+                Vector2 nextPosition = Vector2.MoveTowards(
+                    sourcePosition,
+                    targetPosition,
+                    Time.fixedDeltaTime * enemy1Controller.moveSpeed);
+                enemy1Controller.rb2D.linearVelocity = Vector2.zero;
+                enemy1Controller.rb2D.MovePosition(nextPosition);
+                animState = animation.MovingAnimation(animState, relativePos);
                 
             } else {
+                enemy1Controller.rb2D.linearVelocity = Vector2.zero;
+                enemy1Controller.rb2D.position = targetPosition;
                 currentPathIndex++;
-                moveStateId = MoveStateId.Init;
                 // Debug.Log("findPathMaxIndex: " + findPathMaxIndex + " currentPathIndex " + currentPathIndex);
                 if (currentPathIndex >= findPathMaxIndex){
                     // Debug.Log("enemy1Controller.EndFindingPath();");
@@ -116,27 +117,51 @@ public class Enemy1
         }
     }
 
+    private void DirectChaseMovement() {
+        Vector2 targetPosition = enemy1Controller.GetCurrentPlayerChasePosition();
+        Vector2 sourcePosition = enemy1Controller.transform.position;
+        Vector2 relativePos = targetPosition - sourcePosition;
+
+        if (relativePos.magnitude > DIRECT_CHASE_ARRIVAL_DISTANCE) {
+            Vector2 nextPosition = Vector2.MoveTowards(
+                sourcePosition,
+                targetPosition,
+                Time.fixedDeltaTime * enemy1Controller.moveSpeed);
+            enemy1Controller.rb2D.linearVelocity = Vector2.zero;
+            enemy1Controller.rb2D.MovePosition(nextPosition);
+            animState = animation.MovingAnimation(animState, relativePos);
+        } else {
+            enemy1Controller.rb2D.linearVelocity = Vector2.zero;
+            animation.SetIsMoving(false);
+        }
+    }
+
 
     private void SetTargetPosition(List<Vector2>  targetVectorList) {
+        isDirectChase = false;
         currentPathIndex = 0;
         pathVectorList = targetVectorList;
-        moveStateId = MoveStateId.Init;
+        pathStartIndex = 1;
         if (pathVectorList != null && pathVectorList.Count > 1) {
             findPathMaxIndex = (int)pathVectorList[0].x;
-            // Debug.Log("SetTargetPosition "+pathVectorList[1]);
-            pathVectorList.RemoveAt(0);
+        } else {
+            findPathMaxIndex = 0;
         }
     }
 
     internal void InitFinding(Vector3 targetP, Pathfinding pathfinding){
         isFoundPath = true;
-        moveStateId = MoveStateId.Init;
         pathVectorList = null;
         enemy1Controller.rb2D.linearVelocity = Vector2.zero;
         animation.SetIsMoving(false);
 
         GameUtils.GetXY(enemy1Controller.transform.position, gridOffsetVec3, out sourcePos);
         GameUtils.GetXY(targetP, gridOffsetVec3, out targetPos);
+        if(sourcePos.Equals(targetPos)){
+            isFoundPath = false;
+            isDirectChase = false;
+            return;
+        }
         // Debug.Log(enemy1Controller.transform.position + ", " + targetP);
         // Debug.Log(sourcePos + ", " + targetPos);
         List<Vector2> targetVectorList = pathfinding.FindPath(sourcePos, targetPos);
@@ -146,7 +171,6 @@ public class Enemy1
         // }
 
         if(targetVectorList[0] == didntFindPathVec){
-            Debug.Log("<color=red>InitFindPath" + "</color>");
             isFoundPath = false;
             return;
         }
@@ -154,10 +178,19 @@ public class Enemy1
     }
 
     public void Pause(){
-        moveStateId = MoveStateId.Stop;
         pathVectorList = null;
+        isDirectChase = false;
+        pathStartIndex = 1;
         enemy1Controller.rb2D.linearVelocity = Vector2.zero;
         animation.StopAnimation(animState);
+    }
+
+    private void SetDirectChase(){
+        isFoundPath = true;
+        isDirectChase = true;
+        pathVectorList = null;
+        pathStartIndex = 1;
+        currentPathIndex = 0;
     }
 
     public void StopAnimation(GenericAnimState startAnimState){
@@ -169,7 +202,9 @@ public class Enemy1
     }
 
     public void MoveTowards(Vector3 source, Vector3 target, Generic4DirectState directionState){
-        enemy1Controller.transform.position =Vector3.MoveTowards(source, target, Time.fixedDeltaTime*enemy1Controller.moveSpeed);
+        Vector2 nextPosition = Vector2.MoveTowards(source, target, Time.fixedDeltaTime*enemy1Controller.moveSpeed);
+        enemy1Controller.rb2D.linearVelocity = Vector2.zero;
+        enemy1Controller.rb2D.MovePosition(nextPosition);
         animation.MoveAnimation(directionState);
     }
 

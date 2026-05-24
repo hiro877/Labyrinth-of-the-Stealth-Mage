@@ -4,6 +4,7 @@ using Hiro877.Utils;
 public class DoorShutter : MonoBehaviour
 {
     [SerializeField] public Generic4DirectState enterDirection;
+    [SerializeField] public AudioClip enterSound;
 
     // private bool isOpend = false;
     // private Animator animator;

@@ -1,8 +1,8 @@
 using UnityEngine;
 using System.Collections;
-using UnityEngine.Experimental.Rendering.Universal;
-using UnityEngine.Rendering.Universal;
-using UnityEngine.Rendering;
+// using UnityEngine.Experimental.Rendering.Universal;
+// using UnityEngine.Rendering.Universal;
+// using UnityEngine.Rendering;
 
 public class CameraController : MonoBehaviour
 {
@@ -19,6 +19,7 @@ public class CameraController : MonoBehaviour
     // }
 
     [SerializeField] protected GameObject player;
+    private Vector3 shakeOffset = Vector3.zero;
     // public System.Action OnShakeComplete; // シェイク終了時の通知用
     // private Camera camera = null;
     // [SerializeField]
@@ -78,7 +79,7 @@ public class CameraController : MonoBehaviour
     {
         Start_();
     }
-    void Update()
+    void LateUpdate()
     {
         Update_();
     }
@@ -98,15 +99,13 @@ public class CameraController : MonoBehaviour
 
     public IEnumerator Shake(float duration, float magnitude)
     {
-        Vector2 originalPosition = transform.position;
-        float posZ = transform.position.z;
+        shakeOffset = Vector3.zero;
         float elapsed = 0f;
         // Debug.Log("Start Shake(): "+transform.position);
 
         while (elapsed < duration)
         {
-            transform.position = originalPosition + Random.insideUnitCircle * magnitude;
-            transform.position = new Vector3(transform.position.x, transform.position.y, posZ);
+            shakeOffset = Random.insideUnitCircle * magnitude;
             // originalPosition = originalPosition + Random.insideUnitCircle * magnitude;
             // transform.position = new Vector3(originalPosition.x, originalPosition.y, posZ);
             elapsed += Time.deltaTime;
@@ -114,7 +113,7 @@ public class CameraController : MonoBehaviour
             yield return null;
         }
         // transform.position = originalPosition;
-        transform.position = new Vector3(originalPosition.x, originalPosition.y, posZ);
+        shakeOffset = Vector3.zero;
         // Debug.Log("End Shake(): "+transform.position);
     }
 
@@ -166,7 +165,7 @@ public class CameraController : MonoBehaviour
         if(isChasePlayer){
             Vector3 playerPos = player.transform.position;
             //カメラとプレイヤーの位置を同じにする
-            transform.position = new Vector3(playerPos.x, playerPos.y+0.4f, -10);
+            transform.position = new Vector3(playerPos.x, playerPos.y+0.4f, -10) + shakeOffset;
         }
 
         // if(text != null){

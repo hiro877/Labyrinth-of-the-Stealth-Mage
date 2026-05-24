@@ -44,6 +44,7 @@ public class AudioManager : MonoBehaviour
     /* SE */
     [SerializeField] private AudioClip clickClip;
     [SerializeField] private AudioClip cancelClip;
+    [SerializeField] private AudioClip selectClip;
     [SerializeField] List<AudioClip> seAudioClipList;
     private bool isPlaySoundEffectRepeatedly=false;
     // private BgmStateId bgmStateId = BgmStateId.Default;
@@ -107,6 +108,8 @@ public class AudioManager : MonoBehaviour
 
     private void Start() {
         audioSourceManager = this.gameObject.GetComponent<AudioSource>();
+        PreloadBgmAudioData();
+        PreloadSeAudioData();
 
         switch (sceneStateId)
         {
@@ -583,7 +586,6 @@ public class AudioManager : MonoBehaviour
 
     /* BGM Audio Source */
     public void PlayBGM(BgmStateId bgmStateId){
-        Debug.Log("PlayBGM() -------, "+bgmStateId+"-------, "+lastBgmStageId);
         // if(!MainGameScene.instance.GetIsPlaying()) return;
 
         if(lastBgmStageId == bgmStateId) return;
@@ -594,19 +596,11 @@ public class AudioManager : MonoBehaviour
                 lastBgmStageId = BgmStateId.Default;
                 break;
             case BgmStateId.EnemyIsActive:
-                Debug.Log("case BgmStateId.EnemyIsActive:");
-                Debug.Log(coroutine_);
                 if(coroutine_ != null) {
                     StopCoroutine(coroutine_);
-                    // isInterrupt=true;
                     bgmAudioSource.volume = PlayerSceneData.bgmVolume;
-
                     coroutine_=null;
-                    Debug.Log("aiouei: "+coroutine_);
                 }
-                // else{
-                //     PlayBGMInner(enemyIsActiveBGM);
-                // }
                 PlayBGMInner(enemyIsActiveBGM);
                 lastBgmStageId = BgmStateId.EnemyIsActive;
                 break;
@@ -627,6 +621,27 @@ public class AudioManager : MonoBehaviour
         PlayBGMInner(bgmClipList[clipIndex]);
     }
 
+    public bool IsBgmPlaying(BgmStateId bgmStateId){
+        AudioClip targetClip = GetBgmClip(bgmStateId);
+        return targetClip != null
+            && bgmAudioSource != null
+            && bgmAudioSource.isPlaying
+            && bgmAudioSource.clip == targetClip
+            && bgmAudioSource.volume > 0.001f;
+    }
+
+    private AudioClip GetBgmClip(BgmStateId bgmStateId){
+        switch (bgmStateId)
+        {
+            case BgmStateId.Default:
+                return defaultBGM;
+            case BgmStateId.EnemyIsActive:
+                return enemyIsActiveBGM;
+            default:
+                return null;
+        }
+    }
+
     private void PlayBGMInner(AudioClip audioClip){
         /* For Save in 2024/04/09 Changed when making Timeline
             これまではBGMが再生中の場合、再生中のBGMを停止して新しいBGMを再生していたが、
@@ -643,8 +658,56 @@ public class AudioManager : MonoBehaviour
         bgmAudioSource.Play();
     }
 
+    private void PreloadBgmAudioData(){
+        LoadAudioDataIfNeeded(defaultBGM);
+        LoadAudioDataIfNeeded(enemyIsActiveBGM);
+
+        if(bgmClipList == null){
+            return;
+        }
+
+        foreach (AudioClip audioClip in bgmClipList)
+        {
+            LoadAudioDataIfNeeded(audioClip);
+        }
+    }
+
+    private void LoadAudioDataIfNeeded(AudioClip audioClip){
+        if(audioClip == null){
+            return;
+        }
+
+        if(audioClip.loadState == AudioDataLoadState.Unloaded){
+            audioClip.LoadAudioData();
+        }
+    }
+
+    private void PreloadSeAudioData(){
+        LoadAudioDataIfNeeded(clickClip);
+        LoadAudioDataIfNeeded(cancelClip);
+        LoadAudioDataIfNeeded(selectClip);
+
+        if(seAudioClipList != null){
+            foreach (AudioClip audioClip in seAudioClipList)
+            {
+                LoadAudioDataIfNeeded(audioClip);
+            }
+        }
+
+        if(audioSourcesList != null){
+            foreach (AudioSource audioSource in audioSourcesList)
+            {
+                if(audioSource == null){
+                    continue;
+                }
+
+                LoadAudioDataIfNeeded(audioSource.clip);
+            }
+        }
+    }
+
     public void FadeOutAndPlayBGM(BgmStateId bgmStateId, float fadeTime){
-        Debug.Log("FadeOutAndPlayBGM() -------, "+bgmStateId+"-------, "+lastBgmStageId);
+        // Debug.Log("FadeOutAndPlayBGM() -------, "+bgmStateId+"-------, "+lastBgmStageId);
         // if(!MainGameScene.instance.GetIsPlaying()) return;
 
         if(lastBgmStageId == bgmStateId) return;
@@ -790,6 +853,29 @@ public class AudioManager : MonoBehaviour
         sePlayMode = mode;
     }
 
+    public void PlayUiSe(AudioClip clip, SePlayMode mode)
+    {
+        if (clip != null)
+        {
+            PlaySe(clip, mode);
+            return;
+        }
+
+        switch (mode)
+        {
+            case SePlayMode.Click:
+            case SePlayMode.PointerClick:
+                PlaySe(clickClip, mode);
+                break;
+            case SePlayMode.Select:
+            case SePlayMode.PointerSelect:
+                PlaySe(selectClip, mode);
+                break;
+            default:
+                break;
+        }
+    }
+
     public void PlaySe(int clipId, SePlayMode mode)
     {
         /**********/
@@ -809,6 +895,7 @@ public class AudioManager : MonoBehaviour
         // - MainGameScene.cs
         /**********/
         if(audioSourceManager.isPlaying) audioSourceManager.Stop();
+        if(clickClip == null) return;
         audioSourceManager.PlayOneShot(clickClip);
         sePlayMode = SePlayMode.Click;
     }
@@ -821,6 +908,7 @@ public class AudioManager : MonoBehaviour
         // - MainGameScene.cs
         /**********/
         if(audioSourceManager.isPlaying) audioSourceManager.Stop();
+        if(cancelClip == null) return;
         audioSourceManager.PlayOneShot(cancelClip);
         sePlayMode = SePlayMode.Click;
     }

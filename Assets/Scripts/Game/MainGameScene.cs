@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 using System.Collections;
 using System.Collections.Generic;
 using Hiro877.Utils;
+using UnityEngine.Rendering.Universal;
 
 /*
 PositionAfterGoalDistribution
@@ -31,8 +32,8 @@ public class MainGameScene : MonoBehaviour
     [SerializeField] private GameObject diedCanvas;
     [SerializeField] private GameObject deadPanel;
     [SerializeField] private AudioManager audioManager;
-    [SerializeField] private ParticleSystem fogParticle;
-    [SerializeField] private List<ParticleSystem> fogParticles;
+    // [SerializeField] private ParticleSystem fogParticle;
+    // [SerializeField] private List<ParticleSystem> fogParticles;
 
     private enum StateEventId
     {
@@ -50,6 +51,12 @@ public class MainGameScene : MonoBehaviour
     public bool isPlayerDieOrGoal = false;
     static private Vector3 playerPosition;
     private Vector3 playerColOffset = new Vector3(0f,  0.2f, 0f);  // 0.25f * 0.8 
+    [SerializeField] private Light2D playerLight;
+    [SerializeField] private float chasedPlayerLightIntensity = 0.25f;
+    [SerializeField] private float playerLightRestoreDuration = 1f;
+    private float defaultPlayerLightIntensity = 1f;
+    private Coroutine playerLightRestoreCoroutine;
+    private readonly HashSet<UnityEngine.Object> playerLightChaseSources = new HashSet<UnityEngine.Object>();
 
     private void Awake()
     {
@@ -71,6 +78,7 @@ public class MainGameScene : MonoBehaviour
         stateMachine.SetStartState<PlayingState>();
         // audioComponent = new AudioComponent(GetComponent<AudioSource>());
         playerPosition=playerController.transform.position;
+        InitializePlayerLight();
 
 #if DISTRIBUTION_VERSION
         positionAfterGoal = positionAfterGoalDistribution;
@@ -163,6 +171,8 @@ public class MainGameScene : MonoBehaviour
         audioManager.PlaySe(deathStateSound, AudioManager.SePlayMode.Default);
         ShakeCamera(0.1f, 0.3f); // Shake
         diedCanvas.SetActive(true);
+        SetAlphaUiImage(deadPanel, 0f);
+        SetAlphaUiChildGraphics(deadPanel, 0f);
 
         yield return new WaitForSeconds(0.8f);
 
@@ -177,9 +187,11 @@ public class MainGameScene : MonoBehaviour
             // update radius
             updateAlpha += offsetScale;
             SetAlphaUiImage(deadPanel,updateAlpha);
+            SetAlphaUiChildGraphics(deadPanel, updateAlpha);
             yield return cachedWait;
         }
         SetAlphaUiImage(deadPanel,1f);
+        SetAlphaUiChildGraphics(deadPanel, 1f);
         yield return new WaitForSeconds(0.5f);
 
         /**********/
@@ -194,7 +206,7 @@ public class MainGameScene : MonoBehaviour
         else{
             PlayerSceneData.name = "CheckPoint";
             // SceneManager.LoadScene("CheckPoint");
-            SceneManager.LoadScene(ProductProperty.CheckPointScene);
+            SceneManager.LoadScene(ProductProperty.TitleScene);
         }
 
         // PlayerSceneData.name = "CheckPoint";
@@ -209,13 +221,30 @@ public class MainGameScene : MonoBehaviour
         self.GetComponent<Image>().color = color;
     }
 
+    private void SetAlphaUiChildGraphics(GameObject self, float alpha)
+    {
+        Graphic[] graphics = self.GetComponentsInChildren<Graphic>(true);
+        for (int i = 0; i < graphics.Length; i++)
+        {
+            Graphic graphic = graphics[i];
+            if (graphic == null || graphic.gameObject == self)
+            {
+                continue;
+            }
+
+            Color color = graphic.color;
+            color.a = alpha;
+            graphic.color = color;
+        }
+    }
+
     private void MoveGoalPoint(){
         // From MainGameScene.GameClearState.Enter()
-        PlayerSceneData.name = "CheckPoint";
+        PlayerSceneData.name = "TitleScene";
         PlayerSceneData.position = positionAfterGoal;
         PlayerSceneData.clearedSceneIndex = clearedSceneIndex;
         // SceneManager.LoadScene("CheckPoint");
-        SceneManager.LoadScene(ProductProperty.CheckPointScene);
+        SceneManager.LoadScene(ProductProperty.TitleScene);
     }
 
     public void ExitMazeScene(){
@@ -227,16 +256,20 @@ public class MainGameScene : MonoBehaviour
         // CheckPoint: CheckPointへ戻る
         // TitleScene(Select Stage): Select Stage画面へ戻る
         /**********/
-        if(PlayerSceneData.isSelectStage){
+        if (PlayerSceneData.isSelectStage)
+        {
             PlayerSceneData.name = "TitleScene";
             SceneManager.LoadScene("TitleScene");
         }
-        else{
-            PlayerSceneData.name = "CheckPoint";
-            PlayerSceneData.position = positionAfterGoal;
-            PlayerSceneData.clearedSceneIndex = clearedSceneIndex;
-            // SceneManager.LoadScene("CheckPoint");
-            SceneManager.LoadScene(ProductProperty.CheckPointScene);
+        else
+        {
+            // PlayerSceneData.name = "CheckPoint";
+            // PlayerSceneData.position = positionAfterGoal;
+            // PlayerSceneData.clearedSceneIndex = clearedSceneIndex;
+            // SceneManager.LoadScene(ProductProperty.CheckPointScene);
+            PlayerSceneData.isSelectStage = true;
+            PlayerSceneData.name = "TitleScene";
+            SceneManager.LoadScene("TitleScene");
         }
 
     }
@@ -286,12 +319,39 @@ public class MainGameScene : MonoBehaviour
         return playerPosition;
     }
 
+    public FloorLevel GetPlayerFloor(){
+        return playerController.GetCurrentFloor();
+    }
+
     public Vector3 GetPlayerColCenter(){
         /**********/
         // Call From Scripts:
         // - Puddle.cs
         /**********/
         return playerPosition + playerColOffset;
+    }
+
+    public void SetPlayerLightChaseSource(UnityEngine.Object source, bool isChasing){
+        if(source == null){
+            return;
+        }
+
+        if(isChasing){
+            playerLightChaseSources.Add(source);
+        }
+        else{
+            playerLightChaseSources.Remove(source);
+        }
+
+        UpdatePlayerLightIntensity();
+    }
+
+    public bool IsPlayerBeingChased(){
+        return playerLightChaseSources.Count > 0;
+    }
+
+    public bool IsBgmPlaying(AudioManager.BgmStateId bgmStateId){
+        return audioManager != null && audioManager.IsBgmPlaying(bgmStateId);
     }
 
     // public void InitPlayer(){
@@ -359,7 +419,8 @@ public class MainGameScene : MonoBehaviour
     //     return playerController.GetEchoRadius();
     // }
 
-    public void WaitingLoadScene(){
+    public void WaitingLoadScene()
+    {
         /**********/
         // Call From Scripts:
         // - ExitMazeObject.cs
@@ -370,6 +431,8 @@ public class MainGameScene : MonoBehaviour
         isPlaying = false;
         playerController.IgnoreInput();
         playerController.GetComponent<SpriteRenderer>().enabled = false;
+        playerController.GetComponent<CapsuleCollider2D>().enabled = false;
+        Debug.Log("WaitingLoadScene()");
     }
 
     // public void SetIsIgnoreXInput(bool isignore){
@@ -459,6 +522,9 @@ public class MainGameScene : MonoBehaviour
         /**********/
         audioManager.PlaySe(clip, mode);
     }
+    public void PlayUiSe(AudioClip clip, AudioManager.SePlayMode mode=AudioManager.SePlayMode.Default){
+        audioManager.PlayUiSe(clip, mode);
+    }
     // public void PlaySe(int clipId, AudioManager.SePlayMode mode){
     //     audioManager.PlaySe(clipId, mode);
     // }
@@ -475,6 +541,70 @@ public class MainGameScene : MonoBehaviour
         audioManager.PlayCancelSe();
     }
 
+    private void InitializePlayerLight(){
+        if(playerLight == null && playerController != null){
+            Transform lightTransform = playerController.transform.Find("PlayerLight");
+            if(lightTransform == null){
+                lightTransform = playerController.transform.Find("Light 2D Stage");
+            }
+
+            if(lightTransform != null){
+                playerLight = lightTransform.GetComponent<Light2D>();
+            }
+        }
+
+        if(playerLight != null){
+            defaultPlayerLightIntensity = playerLight.intensity;
+        }
+    }
+
+    private void UpdatePlayerLightIntensity(){
+        if(playerLight == null){
+            return;
+        }
+
+        if(playerLightChaseSources.Count > 0){
+            StopPlayerLightRestore();
+            playerLight.intensity = chasedPlayerLightIntensity;
+            return;
+        }
+
+        if(playerLightRestoreCoroutine == null){
+            playerLightRestoreCoroutine = StartCoroutine(RestorePlayerLightIntensity());
+        }
+    }
+
+    private IEnumerator RestorePlayerLightIntensity(){
+        float startIntensity = playerLight.intensity;
+        float elapsed = 0f;
+
+        if(playerLightRestoreDuration <= 0f){
+            playerLight.intensity = defaultPlayerLightIntensity;
+            playerLightRestoreCoroutine = null;
+            yield break;
+        }
+
+        while(elapsed < playerLightRestoreDuration){
+            elapsed += Time.deltaTime;
+            float progress = Mathf.Clamp01(elapsed / playerLightRestoreDuration);
+            float smoothedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            playerLight.intensity = Mathf.Lerp(startIntensity, defaultPlayerLightIntensity, smoothedProgress);
+            yield return null;
+        }
+
+        playerLight.intensity = defaultPlayerLightIntensity;
+        playerLightRestoreCoroutine = null;
+    }
+
+    private void StopPlayerLightRestore(){
+        if(playerLightRestoreCoroutine == null){
+            return;
+        }
+
+        StopCoroutine(playerLightRestoreCoroutine);
+        playerLightRestoreCoroutine = null;
+    }
+
     /* MainCamera */
     private void ShakeCamera(float duration, float magnitude){
         /*
@@ -483,7 +613,7 @@ public class MainGameScene : MonoBehaviour
         // fogParticle.Pause();
         // fogParticle.Stop();
         // if(fogParticle!=null) Destroy(fogParticle.gameObject);
-        DestroyFogParticles();
+        // DestroyFogParticles();
         StartCoroutine(mainCameraController.Shake(duration, magnitude));
     }
 
@@ -492,13 +622,13 @@ public class MainGameScene : MonoBehaviour
     //     return mainCameraController.renderingStateId;
     // }
 
-    public void DestroyFogParticles(){
-        if(fogParticles==null || fogParticles.Count==0) return;
-        foreach (ParticleSystem particle in fogParticles)
-        {
-            Destroy(particle.gameObject);
-        }
-    }
+    // public void DestroyFogParticles(){
+    //     if(fogParticles==null || fogParticles.Count==0) return;
+    //     foreach (ParticleSystem particle in fogParticles)
+    //     {
+    //         Destroy(particle.gameObject);
+    //     }
+    // }
 
     /* For Destribution Build */
     public void SetAfterGoalPos(Vector3 vec){

@@ -162,6 +162,7 @@ public class Enemy2Manager : EnemyManagerBase
                     }
                 }
             }
+            MainGameScene.instance.SetPlayerLightChaseSource(this, i > 0);
             if(i == 0){
                 // MainGameScene.instance.PlayBGM(AudioManager.BgmStateId.Default);
                 MainGameScene.instance.FadeOutAndPlayBGM(AudioManager.BgmStateId.Default, 2f);
@@ -176,9 +177,13 @@ public class Enemy2Manager : EnemyManagerBase
     public override void OnDestroy_()
     {
         pathfinding.Destroy();
+        if(MainGameScene.instance != null){
+            MainGameScene.instance.SetPlayerLightChaseSource(this, false);
+        }
 
     }
     public override void GameOver(){
+        MainGameScene.instance.SetPlayerLightChaseSource(this, false);
         foreach (Enemy2Controller enemy2Controller in enemy2Controllers)
         {
             enemy2Controller.GameOver();

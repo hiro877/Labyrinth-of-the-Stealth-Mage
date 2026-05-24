@@ -1,0 +1,18 @@
+title,contents,leftButtonText,rightButtonText
+How to Play,"Avoid enemies, use stage gimmicks, and make your way to the goal in this maze game.
+
+このゲームは敵を避け、ギミックを利用し、ゴールを目指す迷路ゲームです ",Back,Next
+"Skill ""Smoke"" ","Action Button
+Creates smoke in the direction of the input key.
+If used skillfully while being chased, it may cause enemies to lose sight of the player… 
+
+入力キーの方向にSmokeを生成
+追跡されてる時に上手く使うと敵がPlayerを見失うことも… ",Back,Next
+"Skill ""Magic Sense"" ","Auto-Cast Magic
+Automatically activates when the player is being chased by an enemy.
+Reveals the direction of the enemy. 
+
+敵に追われている時に自動発動
+敵のいる方向が分かる",Back,Next
+Controls “Xbox”,,Back,Next
+Controls “Keyboard”,,Back,Finish

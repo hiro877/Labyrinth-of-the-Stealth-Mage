@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_HeartSeekerHud
+  m_Shader: {fileID: 4800000, guid: 8a1264e8971fa6a4caf2f2d21df1f663, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ColorMask: 15
+    - _DetectionStrength: 0
+    - _Distance01: 1
+    - _DistanceFade: 0.55
+    - _EnemyAngularWidth: 18
+    - _EnemyDirectionAngle: 90
+    - _EnemySpikeSharpness: 6
+    - _EnemyNeighborWaveAmplitude: 0.045
+    - _EnemyWaveAmplitude: 0.16
+    - _InnerGlow: 0.32
+    - _OuterGlow: 0.22
+    - _PulseRate: 1.4
+    - _PulseStrength: 0.7
+    - _Radius: 0.34
+    - _Softness: 0.015
+    - _Stencil: 0
+    - _StencilComp: 8
+    - _StencilOp: 0
+    - _StencilReadMask: 255
+    - _StencilWriteMask: 255
+    - _Thickness: 0.035
+    - _WaveAmplitude: 0.012
+    - _WaveFrequency: 18
+    - _WaveSpeed: 3
+    m_Colors:
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _EnemyColor: {r: 1, g: 0.32, b: 0.18, a: 1}
+    - _RingColor: {r: 0.42, g: 0.96, b: 1, a: 0.82}
+  m_BuildTextureStacks: []

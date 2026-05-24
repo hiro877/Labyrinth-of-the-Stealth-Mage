@@ -13,6 +13,12 @@ public class PlayerData
     public Vector2 pos;
 }
 
+public enum FloorLevel
+{
+    First = 1,
+    Second = 2
+}
+
 public class PlayerController : MonoBehaviour
 {
     private Player player;
@@ -68,6 +74,10 @@ public class PlayerController : MonoBehaviour
 
     /* OnCollider */
     private GameObject lastColliderObject = null;
+    private IPlayerAction currentPlayerAction = null;
+    private Coroutine floorMoveCoroutine = null;
+    private bool isActionInputLocked = false;
+    [SerializeField] private FloorLevel currentFloor = FloorLevel.First;
 
 
     void Start()
@@ -111,6 +121,10 @@ public class PlayerController : MonoBehaviour
 
     private void OnCollisionEnter2D(Collision2D collision){
         if(collision.gameObject.tag == "Enemies" || collision.gameObject.tag == "HiddenEnemies" || collision.gameObject.tag =="EnemyB"){
+            if(!IsEnemyCollisionOnCurrentFloor(collision.gameObject)){
+                return;
+            }
+
             // Debug.Log("TTTTTTTTTTTTTTTTTTTTT");
             // if(MainGameScene.instance.isPlayerDieOrGoal) return;
             MainGameScene.instance.isPlayerDieOrGoal = true;
@@ -126,20 +140,30 @@ public class PlayerController : MonoBehaviour
             //     MainGameScene.instance.PlaySe(doorShutterSound);
             if(collision.gameObject != lastColliderObject){
                 MainGameScene.instance.isPlayerDieOrGoal = true;
-                EnterDoor();
+                Animator doorAnimator = collision.gameObject.GetComponent<Animator>();
+                DoorShutter doorShutter = collision.gameObject.GetComponent<DoorShutter>();
+                AudioClip doorEnterSound = doorShutter != null && doorShutter.enterSound != null
+                    ? doorShutter.enterSound
+                    : doorShutterSound;
+
+                player.animatorTemp = doorAnimator;
+                player.futuerInputVec = doorShutter != null
+                    ? GameUtils.ConvertDirectStateToVec3(doorShutter.enterDirection)
+                    : Vector2.zero;
+                EnterDoor(doorEnterSound != null ? doorEnterSound.length : 0f);
                 // UI EchoNumを削除する
                 CanvasManager.instance.RemoveUIEchonum();
 
                 // 動いているEnemyをStopする。
                 if(enemyManagerBase) enemyManagerBase.GameOver();
 
-                player.animatorTemp = collision.gameObject.GetComponent<Animator>();
-                player.animatorTemp.Play("doorshutter_open");
-                MainGameScene.instance.PlaySe(doorShutterSound);
-                player.futuerInputVec = GameUtils.ConvertDirectStateToVec3(collision.gameObject.GetComponent<DoorShutter>().enterDirection);
+                if(doorAnimator != null) doorAnimator.Play("doorshutter_open");
+                MainGameScene.instance.PlaySe(doorEnterSound);
                 lastColliderObject = collision.gameObject;
             }
         }
+
+        SetCurrentPlayerAction(collision.gameObject.GetComponent<PlayerActionZone>());
 
         // if(collision.gameObject.tag == "Goal"){
         //     // MoveGoalPoint();
@@ -219,34 +243,19 @@ public class PlayerController : MonoBehaviour
             audioSource.clip = null;
 
         }
+
+        ClearCurrentPlayerAction(collision.gameObject.GetComponent<PlayerActionZone>());
     }
 
-    // void OnTriggerEnter2D(Collider2D collision)
-    // {
-    //     // if(collision.gameObject.tag == "RotatingWalls"){
-    //     //     if(rotateWalls.rotatingWalls.rotateWallsState == RotateWallsState.Init){
-    //     //         rotateWalls.StartRotate();
-    //     //         return;
-    //     //     }
-    //     //     if(rotateWalls.rotatingWalls.rotateWallsState == RotateWallsState.End){
-    //     //         rotateWalls.rotatingWalls.rotateWallsState = RotateWallsState.Init;
-    //     //         rotateWalls.StartRotate();
-    //     //         return;
-    //     //     }
-    //     // }
-    //     // switch (collision.gameObject.tag)
-    //     // {
-    //     //     case "CrystalBullet":
-    //     //         Debug.Log("AAAAAAAAAAAAAAAAAAAAAA");
-    //     //         GameUtils.SetAlpha(collision.gameObject.GetComponent<SpriteRenderer>(), 1f);
-    //     //         // if(!DEBUG)Dead(collision.gameObject.GetComponent<SpriteRenderer>());
-    //     //         break;
-    //     //     default:
-    //     //         break;
-    //     // }
-    //     Debug.Log("aaa: "+collision.gameObject.name);
-    //     return;
-    // }
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        SetCurrentPlayerAction(collision.gameObject.GetComponent<PlayerActionZone>());
+    }
+
+    private void OnTriggerExit2D(Collider2D collision)
+    {
+        ClearCurrentPlayerAction(collision.gameObject.GetComponent<PlayerActionZone>());
+    }
 
     private void SetAlphaUiImage(GameObject self, float alpha )
     {
@@ -270,6 +279,38 @@ public class PlayerController : MonoBehaviour
         return player.inputVec;
     }
 
+    public bool CanReceiveActionInput(){
+        return !isActionInputLocked && playerState == PlayerState.Alive;
+    }
+
+    public bool TryCurrentAction(){
+        if(!CanReceiveActionInput() || currentPlayerAction == null){
+            return false;
+        }
+
+        if(!currentPlayerAction.CanExecute(this)){
+            return false;
+        }
+
+        IPlayerAction actionToExecute = currentPlayerAction;
+        currentPlayerAction = null;
+        actionToExecute.HideActionIcon();
+        actionToExecute.Execute(this);
+        return true;
+    }
+
+    public FloorLevel GetCurrentFloor(){
+        return currentFloor;
+    }
+
+    public void MoveByLadder(float moveDuration, float climbYOffset, float descendYOffset){
+        if(floorMoveCoroutine != null){
+            return;
+        }
+
+        floorMoveCoroutine = StartCoroutine(MoveByLadderCoroutine(moveDuration, climbYOffset, descendYOffset));
+    }
+
     public void Dead(SpriteRenderer sr=null){
         /* 死んだときにぶつかった見えないオブジェクトを出現させる */
         /* Bug1: Playerが近づく場合は足音が再生されており、それを止めてから死ぬ音を再生するためラグが生じていた。 */
@@ -280,7 +321,7 @@ public class PlayerController : MonoBehaviour
         // spriteRenderer.sortingOrder = 2;
         MainGameScene.instance.StopBGM();
         player.Dead();
-        this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().EndGame();
+        // this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().EndGame();
         // Debug.Log("AudioCheckingAudioCheckingAudioChecking");
         // StartCoroutine(AudioChecking( ()=>{
         //     playerState = PlayerState.Dead;
@@ -328,13 +369,91 @@ public class PlayerController : MonoBehaviour
 
     public void IgnoreInput(){
         player.IgnoreInput();
-        this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().IgnoreClick();
+        // this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().IgnoreClick();
     }
 
     public void ResumeInput(){
         InitPlayer();
         player.Alive();
-        this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().ResumeClick();
+        // this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().ResumeClick();
+    }
+
+    private void SetCurrentPlayerAction(IPlayerAction playerAction){
+        if(playerAction == null){
+            return;
+        }
+
+        if(currentPlayerAction == playerAction){
+            currentPlayerAction.ShowActionIcon();
+            return;
+        }
+
+        currentPlayerAction?.HideActionIcon();
+        currentPlayerAction = playerAction;
+        currentPlayerAction.ShowActionIcon();
+    }
+
+    private void ClearCurrentPlayerAction(IPlayerAction playerAction){
+        if(playerAction == null){
+            return;
+        }
+
+        playerAction.HideActionIcon();
+        if(currentPlayerAction == playerAction){
+            currentPlayerAction = null;
+        }
+    }
+
+    private bool IsEnemyCollisionOnCurrentFloor(GameObject enemyObject){
+        Enemy1Controller enemy1Controller = enemyObject.GetComponent<Enemy1Controller>();
+        if(enemy1Controller != null){
+            return enemy1Controller.GetFixedFloor() == currentFloor;
+        }
+
+        return true;
+    }
+
+    private IEnumerator MoveByLadderCoroutine(float moveDuration, float climbYOffset, float descendYOffset){
+        isActionInputLocked = true;
+        IgnoreInput();
+
+        Vector3 currentPosition = transform.position;
+        Vector3 basePosition = currentPosition + new Vector3(0f, -0.2f, 0f);
+        Vector3 centerPosition = GameUtils.GetCentralCoordinate(basePosition);
+        Vector3 startPosition = currentPosition;
+        float yOffset = currentFloor == FloorLevel.First ? climbYOffset : -descendYOffset;
+        FloorLevel nextFloor = currentFloor == FloorLevel.First ? FloorLevel.Second : FloorLevel.First;
+        Vector3 targetPosition = new Vector3(centerPosition.x, centerPosition.y + yOffset, currentPosition.z);
+        float elapsed = 0f;
+        bool previousRbSimulated = false;
+
+        if(rb != null){
+            rb.linearVelocity = Vector2.zero;
+            previousRbSimulated = rb.simulated;
+            rb.simulated = false;
+        }
+
+        while(elapsed < moveDuration){
+            elapsed += Time.deltaTime;
+            float progress = Mathf.Clamp01(elapsed / moveDuration);
+            float smoothedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            Vector3 nextPosition = Vector3.Lerp(startPosition, targetPosition, smoothedProgress);
+
+            transform.position = nextPosition;
+
+            yield return null;
+        }
+
+        transform.position = targetPosition;
+        if(rb != null){
+            rb.simulated = previousRbSimulated;
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        ResumeInput();
+        currentFloor = nextFloor;
+        isActionInputLocked = false;
+        floorMoveCoroutine = null;
     }
 
     public void SetEchoInfinity(){
@@ -413,9 +532,9 @@ public class PlayerController : MonoBehaviour
     }
 
     /* EnterDoor */
-    private void EnterDoor(){
-        player.EnterDoor();
-        this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().EndGame();
+    private void EnterDoor(float minimumWaitSeconds = 0f){
+        player.EnterDoor(minimumWaitSeconds);
+        // this.gameObject.transform.GetChild(0).GetComponent<EchoChamberController>().EndGame();
     }
 
     /* Debug用の関数 */

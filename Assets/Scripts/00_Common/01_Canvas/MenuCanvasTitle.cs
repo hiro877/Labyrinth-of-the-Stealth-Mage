@@ -95,7 +95,7 @@ public class MenuCanvasTitle : MonoBehaviour
     public void SetFirstSelectButton(){
         // if(firstSelect != null) return;
         // firstSelectButton.Select();
-#if UNITY_STANDALONE
+#if UNITY_STANDALONE || UNITY_WEBGL
 //         Debug.Log("MenuCanvasTitle: Screen.fullScreen = " + Screen.fullScreen);
 //         Debug.Log("MenuCanvasTitle: Screen.width = " + Screen.height +", Screen.width = "+ Screen.height );
 //         Debug.Log("MenuCanvasTitle: creen.currentResolution.width = "+Screen.currentResolution.width+", creen.currentResolution.height = "+ Screen.currentResolution.height);

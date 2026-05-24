@@ -82,7 +82,26 @@ public class EchoChamberController : MonoBehaviour
         }*/
     }
 
+    private void EnsureInitialized(){
+        if(audioSource == null){
+            audioSource = GetComponent<AudioSource>();
+        }
+
+        if(echoChamber == null){
+            echoChamber = new EchoChamberComponent(echOn);
+        }
+
+        if(echoColider == null && echoParticle != null){
+            echoColider = echoParticle.GetComponent<CircleCollider2D>();
+        }
+    }
+
     private void FixedUpdate() {
+        EnsureInitialized();
+        if(echoChamber == null || echoParticle == null || echoColider == null){
+            return;
+        }
+
         if(isInfinity){
             if(!canEchoButton){
                 echoChamber.FixedUpdate(echoParticle.time, echoColider);
@@ -103,12 +122,13 @@ public class EchoChamberController : MonoBehaviour
     }
 
     public void OnClick(){
+        EnsureInitialized();
         if(ignoreEcho) return;
         if(isInfinity){
             EchoInfinity();
             return;
         }
-        if (canEchoButton){
+        if (canEchoButton && collider != null && audioSource != null && echoParticle != null){
             if(echoChamber.GetCurrentEchoNum() < 0){
                 return;
             }
@@ -122,8 +142,9 @@ public class EchoChamberController : MonoBehaviour
     }
 
     public void OnClickCP(){
+        EnsureInitialized();
         if(ignoreEcho) return;
-        if (canEchoButton){
+        if (canEchoButton && collider != null && audioSource != null && echoParticle != null){
             // if(CheckPointManager.instance.GetIsOnEventObjects()){
             //     CheckPointManager.instance.JumpHint();
             //     return;
@@ -140,7 +161,8 @@ public class EchoChamberController : MonoBehaviour
 
     }
     private void EchoInfinity(){
-        if (canEchoButton){
+        EnsureInitialized();
+        if (canEchoButton && collider != null && audioSource != null && echoParticle != null){
             collider.enabled = true;
             canEchoButton = false;
             audioSource.PlayOneShot(echoSound);
@@ -150,6 +172,10 @@ public class EchoChamberController : MonoBehaviour
     private void OnParticleSystemStopped(){
         // Debug.Log("パーティクル終わったよ！");
         // SetAlphaOfAllRotWalls(rotWallsTilemap, 0f);
+        EnsureInitialized();
+        if(echoChamber == null || collider == null){
+            return;
+        }
         canEchoButton = true;
         collider.enabled = false;
 
@@ -259,18 +285,29 @@ public class EchoChamberController : MonoBehaviour
     }
     public void EndGame(){
         /* Playerが死んだ時、またはGoalした時 */
+        EnsureInitialized();
         ignoreEcho = true;
         // isEndGame = true;
-        echoParticle.Pause();
-        echoChamber.StopEcho();
+        if(echoParticle != null){
+            echoParticle.Pause();
+        }
+        echoChamber?.StopEcho();
         StopBlinkEchoImages();
     }
 
     public float GetColliderRadius(){
+        EnsureInitialized();
+        if(echoColider == null){
+            return 0f;
+        }
         // Debug.Log("GetColliderRadius: " + echoColider.radius);
         return echoColider.radius;
     }
     public void SendFinishedRestoredEcho(){
+        EnsureInitialized();
+        if(echoChamber == null){
+            return;
+        }
         // From EchoSlider.cs
         echoChamber.SendFinishedRestoredEcho();
         if(isReset){
@@ -285,7 +322,8 @@ public class EchoChamberController : MonoBehaviour
 
     public void DoEchoChamber(){
         // Debug.Log("DoEchoChamber");
-        if (canEchoButton){
+        EnsureInitialized();
+        if (canEchoButton && collider != null && audioSource != null && echoParticle != null){
             collider.enabled = true;
             canEchoButton = false;
             audioSource.PlayOneShot(echoSound);

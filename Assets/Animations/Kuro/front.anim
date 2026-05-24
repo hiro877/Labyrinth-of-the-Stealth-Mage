@@ -21,17 +21,17 @@ AnimationClip:
   - serializedVersion: 2
     curve:
     - time: 0
-      value: {fileID: -6184050716912831369, guid: 94a1aa231f96ecc409de1a1dcee9f25b, type: 3}
+      value: {fileID: 21300000, guid: 94a1aa231f96ecc409de1a1dcee9f25b, type: 3}
     - time: 0.083333336
-      value: {fileID: -3164809056393425246, guid: 2707320745bb3674e833b6b95079f03b, type: 3}
+      value: {fileID: 21300000, guid: 2707320745bb3674e833b6b95079f03b, type: 3}
     - time: 0.16666667
-      value: {fileID: -5225540622116197949, guid: 32d98fca33ce5ad46b8f44c4d6508418, type: 3}
+      value: {fileID: 21300000, guid: 32d98fca33ce5ad46b8f44c4d6508418, type: 3}
     - time: 0.25
-      value: {fileID: 8793915729297761979, guid: 839046b880031e94a83d23bbf45c99bb, type: 3}
+      value: {fileID: 21300000, guid: 839046b880031e94a83d23bbf45c99bb, type: 3}
     - time: 0.33333334
-      value: {fileID: 2750298860172458669, guid: d21925fd60df35540ab0014644e77b91, type: 3}
+      value: {fileID: 21300000, guid: d21925fd60df35540ab0014644e77b91, type: 3}
     - time: 0.41666666
-      value: {fileID: -2276259661975475453, guid: a06dec5a5460fae4a96e2bd56dd3edc6, type: 3}
+      value: {fileID: 21300000, guid: a06dec5a5460fae4a96e2bd56dd3edc6, type: 3}
     attribute: m_Sprite
     path: 
     classID: 212
@@ -54,12 +54,12 @@ AnimationClip:
       isIntCurve: 0
       isSerializeReferenceCurve: 0
     pptrCurveMapping:
-    - {fileID: -6184050716912831369, guid: 94a1aa231f96ecc409de1a1dcee9f25b, type: 3}
-    - {fileID: -3164809056393425246, guid: 2707320745bb3674e833b6b95079f03b, type: 3}
-    - {fileID: -5225540622116197949, guid: 32d98fca33ce5ad46b8f44c4d6508418, type: 3}
-    - {fileID: 8793915729297761979, guid: 839046b880031e94a83d23bbf45c99bb, type: 3}
-    - {fileID: 2750298860172458669, guid: d21925fd60df35540ab0014644e77b91, type: 3}
-    - {fileID: -2276259661975475453, guid: a06dec5a5460fae4a96e2bd56dd3edc6, type: 3}
+    - {fileID: 21300000, guid: 94a1aa231f96ecc409de1a1dcee9f25b, type: 3}
+    - {fileID: 21300000, guid: 2707320745bb3674e833b6b95079f03b, type: 3}
+    - {fileID: 21300000, guid: 32d98fca33ce5ad46b8f44c4d6508418, type: 3}
+    - {fileID: 21300000, guid: 839046b880031e94a83d23bbf45c99bb, type: 3}
+    - {fileID: 21300000, guid: d21925fd60df35540ab0014644e77b91, type: 3}
+    - {fileID: 21300000, guid: a06dec5a5460fae4a96e2bd56dd3edc6, type: 3}
   m_AnimationClipSettings:
     serializedVersion: 2
     m_AdditiveReferencePoseClip: {fileID: 0}

@@ -7,10 +7,11 @@ using System.Collections;
 using System.Collections.Generic;
 using Hiro877.SaveLoad;
 using Hiro877.Utils;
-using UnityEngine.Localization;
-using UnityEngine.Localization.Tables;
-using UnityEngine.Localization.Settings;
+// using UnityEngine.Localization;
+// using UnityEngine.Localization.Tables;
+// using UnityEngine.Localization.Settings;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 
 public class TitleManager : MonoBehaviour
 {
@@ -73,6 +74,8 @@ public class TitleManager : MonoBehaviour
         if (instance == null)
         {
             instance = this;
+            EnsureEventSystem();
+            // EnsureLocalizationSettings();
             // LoadConfigData();
             // LocalizeUtils.ChangeLocalization(1);    //  called after LoadConfigData()
             // Debug.Log("PlayerSceneData.isSelectStage: "+PlayerSceneData.isSelectStage);
@@ -108,9 +111,9 @@ public class TitleManager : MonoBehaviour
         // // 4: Select Stage
         // btnGroup.transform.GetChild(4).gameObject.SetActive(false);
         // 1: Continue
-        btnGroup.transform.GetChild(2).gameObject.SetActive(false);
+        SetButtonGroupChildActive(2, false);
         // 4: Select Stage
-        btnGroup.transform.GetChild(5).gameObject.SetActive(false);
+        SetButtonGroupChildActive(5, false);
 #endif
 #if DISTRIBUTION_VERSION
         /* For Tmp btnGroup */
@@ -119,9 +122,9 @@ public class TitleManager : MonoBehaviour
         // // 4: Select Stage
         // btnGroup.transform.GetChild(4).gameObject.SetActive(false);
         // 1: Continue
-        btnGroup.transform.GetChild(2).gameObject.SetActive(false);
+        SetButtonGroupChildActive(2, false);
         // 4: Select Stage
-        btnGroup.transform.GetChild(5).gameObject.SetActive(false);
+        SetButtonGroupChildActive(5, false);
 #endif
     }
 
@@ -266,29 +269,102 @@ public class TitleManager : MonoBehaviour
         btnGroup.SetActive(true);
 
         lastSelectedOnTitle = btnGroup.transform.GetChild(0).gameObject;
-        EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
+        SetSelectedGameObject(lastSelectedOnTitle);
     }
 
     private void ManageSelectedBtn()
     {
+        EventSystem eventSystem = EventSystem.current;
+        if(eventSystem == null) return;
+
         /* Return Focus from off-screen */
         if(IsAnyMouseButtonPressed()){
-            if(lastSelected!=null) EventSystem.current.SetSelectedGameObject(lastSelected);
+            if(lastSelected!=null) SetSelectedGameObject(lastSelected);
             return;
         }
 
-        // Debug.Log(EventSystem.current.currentSelectedGameObject);
-        if(EventSystem.current.currentSelectedGameObject == null){
+        // Debug.Log(eventSystem.currentSelectedGameObject);
+        if(eventSystem.currentSelectedGameObject == null){
             if(lastSelected!=null){
                 if (lastSelected.gameObject.activeSelf && lastSelected.GetComponent<Button>() != null && lastSelected.GetComponent<Button>().interactable)
                 {
-                    EventSystem.current.SetSelectedGameObject(lastSelected);
+                    eventSystem.SetSelectedGameObject(lastSelected);
                 }
             }
         } else {
-            lastSelected = EventSystem.current.currentSelectedGameObject;
+            lastSelected = eventSystem.currentSelectedGameObject;
         }
     }
+
+    private void EnsureEventSystem()
+    {
+        if(EventSystem.current != null) return;
+
+        GameObject eventSystemObject = new GameObject("EventSystem");
+        eventSystemObject.AddComponent<EventSystem>();
+        eventSystemObject.AddComponent<InputSystemUIInputModule>();
+    }
+
+    private void SetSelectedGameObject(GameObject selected)
+    {
+        if(selected == null) return;
+
+        EnsureEventSystem();
+        if(EventSystem.current == null) return;
+
+        Selectable selectable = selected.GetComponent<Selectable>();
+        if(selectable != null && (!selectable.IsActive() || !selectable.IsInteractable())) return;
+
+        EventSystem.current.SetSelectedGameObject(null);
+        EventSystem.current.SetSelectedGameObject(selected);
+        lastSelected = selected;
+    }
+
+    private IEnumerator SetSelectedGameObjectNextFrame(GameObject selected)
+    {
+        yield return null;
+        SetSelectedGameObject(selected);
+    }
+
+    private GameObject GetCurrentSelectedOrButtonGroupChild(int fallbackChildIndex)
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if(eventSystem != null && eventSystem.currentSelectedGameObject != null)
+        {
+            GameObject currentSelected = eventSystem.currentSelectedGameObject;
+            if(btnGroup != null && currentSelected.transform.IsChildOf(btnGroup.transform))
+            {
+                return currentSelected;
+            }
+        }
+
+        if(btnGroup != null && fallbackChildIndex >= 0 && fallbackChildIndex < btnGroup.transform.childCount)
+        {
+            return btnGroup.transform.GetChild(fallbackChildIndex).gameObject;
+        }
+
+        return null;
+    }
+
+    private void SetButtonGroupChildActive(int childIndex, bool active)
+    {
+        if(btnGroup == null || childIndex < 0 || childIndex >= btnGroup.transform.childCount) return;
+
+        btnGroup.transform.GetChild(childIndex).gameObject.SetActive(active);
+    }
+
+    // private void EnsureLocalizationSettings()
+    // {
+    //     if(LocalizationSettings.HasSettings) return;
+
+    //     LocalizationSettings settings = LocalizationSettings.Instance;
+    //     Locale jaLocale = Locale.CreateLocale("ja");
+    //     Locale enLocale = Locale.CreateLocale("en");
+
+    //     settings.GetAvailableLocales().AddLocale(jaLocale);
+    //     settings.GetAvailableLocales().AddLocale(enLocale);
+    //     LocalizationSettings.SelectedLocale = PlayerSceneData.languageValue == 1 ? enLocale : jaLocale;
+    // }
     public void PressBtnStart(){
         /* Loading Screen */
         PlayerSceneData.isInSenario = true;
@@ -322,6 +398,7 @@ public class TitleManager : MonoBehaviour
 
     public void PressBtnContinue(){
         // Time.timeScale = 0f;
+        lastSelectedOnTitle = GetCurrentSelectedOrButtonGroupChild(1);
         btnGroup.SetActive(false);
         saveloadCanvas.SetActive(true);
         SaveLoadCanvasCP saveLoadCanvasCP = saveloadCanvas.GetComponent<SaveLoadCanvasCP>();
@@ -331,7 +408,6 @@ public class TitleManager : MonoBehaviour
 
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.Continue;
-        lastSelectedOnTitle = btnGroup.transform.GetChild(1).gameObject;
     }
 
     public void OnClickReturnTitleInSaveLoad(){
@@ -375,11 +451,12 @@ public class TitleManager : MonoBehaviour
         btnGroup.SetActive(true);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.TitleScreen;
-        EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
+        SetSelectedGameObject(lastSelectedOnTitle);
         // Time.timeScale = 1f;
     }
 
     public void PressBtnCredit(){
+        lastSelectedOnTitle = GetCurrentSelectedOrButtonGroupChild(2);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.Credit;
 
@@ -391,32 +468,29 @@ public class TitleManager : MonoBehaviour
 
         creditPanel.SetActive(true);
         // Focus CloseButton
-        EventSystem.current.SetSelectedGameObject(creditPanel.transform.GetChild(2).gameObject);
-
-        /* For Tmp btnGroup */
-        lastSelectedOnTitle = btnGroup.transform.GetChild(4).gameObject;    // 3
+        SetSelectedGameObject(creditPanel.transform.GetChild(2).gameObject);
     }
     public void PressCloseCredit(){
         creditPanel.SetActive(false);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.TitleScreen;
-        EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
+        SetSelectedGameObject(lastSelectedOnTitle);
     }
 
     /* CanvasManager */
     public void PressBtnOption() {
         // audioManager.StopAllSoundFadeOut(AudioManager.BGM_STATE.FADE_OUT_WithSlider);
         // rotateWalls.isPause = true;
+        GameObject selectedOnTitle = GetCurrentSelectedOrButtonGroupChild(1);
         StartCoroutine(AudioChecking( ()=>{
             Time.timeScale = 0f;
+            lastSelectedOnTitle = selectedOnTitle;
             titleCanvas.SetActive(false);
             menuCanvas.SetActive(true);
             menuCanvasScript.SetFirstSelectButton();
             lastCanvasState=titleStateId;
             titleStateId = TitleStateId.Option;
             optionStateId = OptionStateId.Setting;
-            /* For Tmp btnGroup */
-            lastSelectedOnTitle = btnGroup.transform.GetChild(3).gameObject;    //2
         } , "audioManager"));
     }
     public void OnClickClose(){
@@ -460,10 +534,10 @@ public class TitleManager : MonoBehaviour
         menuCanvas.SetActive(false);
         titleCanvas.SetActive(true);
         // menuCanvasScript.SetFirstSelectButton();
-        EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.TitleScreen;
         Time.timeScale = 1f;
+        StartCoroutine(SetSelectedGameObjectNextFrame(lastSelectedOnTitle));
     }
     public void OptionToDialog(string text, string leftButtonText, string rightButtonText) {
         menuCanvas.SetActive(false);
@@ -662,7 +736,7 @@ public class TitleManager : MonoBehaviour
                 break;
             default:
                 titleStateId = lastCanvasState;
-                EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
+                SetSelectedGameObject(lastSelectedOnTitle);
                 break;
         }
         dialogCanvas.SetActive(false);
@@ -687,23 +761,20 @@ public class TitleManager : MonoBehaviour
         }
         // else: 
         titleStateId = TitleStateId.TitleScreen;
-        EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
+        SetSelectedGameObject(lastSelectedOnTitle);
     }
 
     /* TrialInstruction Start */
     public void PressBtnTrialInstruction(){
+        lastSelectedOnTitle = GetCurrentSelectedOrButtonGroupChild(3);
         // ページ戻りのために最初にDestroyDialog()を行う
         DestroyDialog();
         // ShowImageDialog(dialogData.TrialInstruction[0].leftButtonText, dialogData.TrialInstruction[0].rightButtonText,
         //                 dailogSprites[0], null, ShowSummaryTrialDialog, null);
         ShowImageTextDialog(dialogData.TrialInstruction[0].title, dialogData.TrialInstruction[0].contents, dialogData.TrialInstruction[0].leftButtonText, dialogData.TrialInstruction[0].rightButtonText,
-                        dailogSprites[0], new Vector2(-455, 0), new Vector2(916, 271), new Vector2(303, 0), null, ShowTutrialDialog1, null);
+                        dailogSprites[0], new Vector2(455, 0), new Vector2(916, 271), new Vector2(-303, 0), null, ShowTutrialDialog1, null);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.Dialog;
-
-        // Focus CloseButton
-        /* For Tmp btnGroup */
-        lastSelectedOnTitle = btnGroup.transform.GetChild(6).gameObject;    //5
     }
 
     // private void ShowSummaryTrialDialog(){
@@ -718,7 +789,7 @@ public class TitleManager : MonoBehaviour
     private void ShowTutrialDialog1(){
         DestroyDialog();
         ShowImageTextDialog(dialogData.TrialInstruction[1].title, dialogData.TrialInstruction[1].contents, dialogData.TrialInstruction[1].leftButtonText, dialogData.TrialInstruction[1].rightButtonText,
-                        dailogSprites[1], new Vector2(-470, 0), new Vector2(907, 402), new Vector2(292, 0), PressBtnTrialInstruction, ShowTutrialDialog2, null);
+                        dailogSprites[1], new Vector2(455, 0), new Vector2(916, 271), new Vector2(-303, 0), PressBtnTrialInstruction, ShowTutrialDialog2, null);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.Dialog;
     }
@@ -728,7 +799,7 @@ public class TitleManager : MonoBehaviour
         // ShowImageDialog(dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
         //                 dailogSprites[3], ShowTutrialDialog1, null, null);
         ShowImageTextDialog(dialogData.TrialInstruction[2].title, dialogData.TrialInstruction[2].contents, dialogData.TrialInstruction[2].leftButtonText, dialogData.TrialInstruction[2].rightButtonText,
-                        dailogSprites[2], new Vector2(-330, 85), new Vector2(907, 402), new Vector2(292, 0), ShowTutrialDialog1, ShowTutrialDialog3, null);
+                        dailogSprites[2], new Vector2(455, 0), new Vector2(916, 271), new Vector2(-303, 0), ShowTutrialDialog1, ShowTutrialDialog3, null);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.Dialog;
     }
@@ -737,17 +808,27 @@ public class TitleManager : MonoBehaviour
         // ShowImageDialog(dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
         //                 dailogSprites[3], ShowTutrialDialog1, null, null);
         ShowImageTextDialog(dialogData.TrialInstruction[3].title, dialogData.TrialInstruction[3].contents, dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
-                        dailogSprites[3], new Vector2(-332, 0), new Vector2(620, 402), new Vector2(436, 0), ShowTutrialDialog2, ShowOperationDialog, null);
+                        dailogSprites[3], new Vector2(0, -50), Vector2.zero, Vector2.zero, ShowTutrialDialog2, ShowTutrialDialog4, null);
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.Dialog;
     }
-    private void ShowOperationDialog(){
+    private void ShowTutrialDialog4(){
+        DestroyDialog();
+        // ShowImageDialog(dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
+        //                 dailogSprites[3], ShowTutrialDialog1, null, null);
+        ShowImageTextDialog(dialogData.TrialInstruction[3].title, dialogData.TrialInstruction[3].contents, dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
+                        dailogSprites[4], new Vector2(0, -50), Vector2.zero, Vector2.zero, ShowTutrialDialog3, null, null);
+        lastCanvasState=titleStateId;
+        titleStateId = TitleStateId.Dialog;
+    }
+    private void ShowOperationDialog()
+    {
         DestroyDialog();
         ShowImageDialog(dialogData.TrialInstruction[4].leftButtonText, dialogData.TrialInstruction[4].rightButtonText,
                         dailogSprites[4], ShowTutrialDialog3, ShowInstructionDialog, null);
         // ShowImageTextDialog(dialogData.TrialInstruction[3].title, dialogData.TrialInstruction[3].contents, dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
         //                 dailogSprites[3], new Vector2(-332, 0), new Vector2(620, 402), new Vector2(436, 0), ShowTutrialDialog3, ShowInstructionDialog, null);
-        lastCanvasState=titleStateId;
+        lastCanvasState = titleStateId;
         titleStateId = TitleStateId.Dialog;
     }
 
@@ -804,34 +885,34 @@ public class TitleManager : MonoBehaviour
     }
     private void RTADialogLeftButton(){
         PlayerSceneData.isRTA = true;
-        ShowStreamDialog();
+        // ShowStreamDialog();
     }
     private void RTADialogRightButton(){
         PlayerSceneData.isRTA = false;
-        ShowStreamDialog();
+        // ShowStreamDialog();
     }
-    private void ShowStreamDialog(){
-        DestroyDialog();
-        // string text1 = "インターネット上に（実況）プレイ動画を配信しますか？";
-        // string text2 = "ガイドライン\n・収益化可能、配信許可不要\n・３つのエンディングの内１ルートのみ配信可能\n・ボーナスコンテンツは配信不可\n・配信Webサイト上のタイトルに「結晶姫のラビリンス」を、\n概要欄に公式サイトのリンクを記載してください。";
-        // string leftButtonText = "配信する";
-        // string rightButtonText = "配信しない";
+    // private void ShowStreamDialog(){
+    //     DestroyDialog();
+    //     // string text1 = "インターネット上に（実況）プレイ動画を配信しますか？";
+    //     // string text2 = "ガイドライン\n・収益化可能、配信許可不要\n・３つのエンディングの内１ルートのみ配信可能\n・ボーナスコンテンツは配信不可\n・配信Webサイト上のタイトルに「結晶姫のラビリンス」を、\n概要欄に公式サイトのリンクを記載してください。";
+    //     // string leftButtonText = "配信する";
+    //     // string rightButtonText = "配信しない";
 
-        string tableName = "TitleStringTable";// 作成したテーブル名を設定
-        var key = "StreamDIalogText1";// 取得したい文字のキー
+    //     string tableName = "TitleStringTable";// 作成したテーブル名を設定
+    //     var key = "StreamDIalogText1";// 取得したい文字のキー
 
-        StringTable stringTable = new LocalizedStringTable {TableReference = tableName}.GetTable();
-        string text1 = stringTable.GetEntry(key).GetLocalizedString();
-        string text2 = "ガイドライン\n・収益化可能、配信許可不要\n・３つのエンディングの内１ルートのみ配信可能\n・ボーナスコンテンツは配信不可\n・配信Webサイト上のタイトルに「結晶姫のラビリンス」を、\n概要欄に公式サイトのリンクを記載してください。";
-        string leftButtonText = "配信する";
-        string rightButtonText = "配信しない";
+    //     // StringTable stringTable = new LocalizedStringTable {TableReference = tableName}.GetTable();
+    //     // string text1 = stringTable.GetEntry(key).GetLocalizedString();
+    //     string text2 = "ガイドライン\n・収益化可能、配信許可不要\n・３つのエンディングの内１ルートのみ配信可能\n・ボーナスコンテンツは配信不可\n・配信Webサイト上のタイトルに「結晶姫のラビリンス」を、\n概要欄に公式サイトのリンクを記載してください。";
+    //     string leftButtonText = "配信する";
+    //     string rightButtonText = "配信しない";
 
-        ShowStreamDialog(text1, text2, leftButtonText, rightButtonText, StreamDialogLeftButton, StreamDialogRightButton, null);
-        // ShowImageTextDialog(dialogData.TrialInstruction[3].title, dialogData.TrialInstruction[3].contents, dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
-        //                 dailogSprites[3], new Vector2(-332, 0), new Vector2(620, 402), new Vector2(436, 0), ShowTutrialDialog1, null, null);
-        lastCanvasState=titleStateId;
-        titleStateId = TitleStateId.Dialog;
-    }
+    //     ShowStreamDialog(text1, text2, leftButtonText, rightButtonText, StreamDialogLeftButton, StreamDialogRightButton, null);
+    //     // ShowImageTextDialog(dialogData.TrialInstruction[3].title, dialogData.TrialInstruction[3].contents, dialogData.TrialInstruction[3].leftButtonText, dialogData.TrialInstruction[3].rightButtonText,
+    //     //                 dailogSprites[3], new Vector2(-332, 0), new Vector2(620, 402), new Vector2(436, 0), ShowTutrialDialog1, null, null);
+    //     lastCanvasState=titleStateId;
+    //     titleStateId = TitleStateId.Dialog;
+    // }
     private void StreamDialogLeftButton(){
         PlayerSceneData.isStreaming = true;
         StartGame();
@@ -843,13 +924,11 @@ public class TitleManager : MonoBehaviour
 
     
     public void PressBtnSelectStage(){
+        lastSelectedOnTitle = GetCurrentSelectedOrButtonGroupChild(0);
         DestroyDialog();
         ShowSelectStageDialog();
         lastCanvasState=titleStateId;
         titleStateId = TitleStateId.SelectStageDialog;
-
-        // Focus CloseButton
-        lastSelectedOnTitle = btnGroup.transform.GetChild(4).gameObject;
     }
     /******************** Dialog End ********************/
 
@@ -878,14 +957,24 @@ public class TitleManager : MonoBehaviour
     public void PlaySe(AudioClip clip, AudioManager.SePlayMode mode){
         audioManager.PlaySe(clip, mode);
     }
+    public void PlayUiSe(AudioClip clip, AudioManager.SePlayMode mode){
+        audioManager.PlayUiSe(clip, mode);
+    }
     public void PlaySeOnSliderChanged(AudioClip clip, AudioManager.SePlayMode mode){
-        if(titleStateId == TitleStateId.Option){
-            if(lastPlaySeName != clip.name){
+        if(titleStateId != TitleStateId.Option) return;
+
+        if (clip == null)
+        {
+            audioManager.PlayUiSe(null, mode);
+            lastPlaySeName = "";
+            return;
+        }
+
+        if(lastPlaySeName != clip.name){
+            audioManager.PlaySe(clip, mode);
+        } else {
+            if(!audioManager.GetAudioManagerSource("audioManager").isPlaying){
                 audioManager.PlaySe(clip, mode);
-            } else {
-                if(!audioManager.GetAudioManagerSource("audioManager").isPlaying){
-                    audioManager.PlaySe(clip, mode);
-                }
             }
         }
         lastPlaySeName = clip.name;
@@ -971,7 +1060,7 @@ public class TitleManager : MonoBehaviour
         QuitGame.SetActive(true);
         btnGroup.SetActive(true);
         lastSelectedOnTitle = btnGroup.transform.GetChild(0).gameObject;
-        EventSystem.current.SetSelectedGameObject(lastSelectedOnTitle);
+        SetSelectedGameObject(lastSelectedOnTitle);
     // }
 
     // public void PressBtnSelectStage(){

@@ -16,6 +16,7 @@ public class Pathfinding {
     private int2 gridSize = new int2(100, 100);
     private NativeArray<FindPathJob.PathNode> pathNodeArray;
     private int2 gridOffset;
+    private int currentSearchId;
     // private Tilemap tilemap;
     // private Tilemap canNotWalkTilemap;
 
@@ -51,32 +52,36 @@ public class Pathfinding {
                 pathNode.isWalkable = true;
                 pathNode.cameFromNodeIndex = -1;
                 pathNode.gCostWeight = 0;   //Add Hiro877
+                pathNode.searchId = 0;
+                pathNode.heapIndex = -1;
                 pathNodeArray[pathNode.index] = pathNode;
             }
         }
         // pathNodeArray = SetWallsPlace(pathNodeArray);
     }
 
+    private void ResetSearchIds(){
+        for (int i = 0; i < pathNodeArray.Length; i++) {
+            FindPathJob.PathNode pathNode = pathNodeArray[i];
+            pathNode.searchId = 0;
+            pathNode.heapIndex = -1;
+            pathNodeArray[i] = pathNode;
+        }
+    }
+
     public List<Vector2> FindPath(int2 startPosition, int2 endPosition) {
-        float startTime = Time.realtimeSinceStartup;
-
         pathVectorList = new NativeArray<Vector2>(100, Allocator.TempJob);
+        if(!IsPositionInsideGrid(startPosition) || !IsPositionInsideGrid(endPosition)){
+            List<Vector2> didntFindPathList = new List<Vector2>();
+            didntFindPathList.Add(new Vector2(0.01f, 0.01f));
+            pathVectorList.Dispose();
+            return didntFindPathList;
+        }
 
-        int pathNodeIndex;
-        for (int x = 0; x < gridSize.x; x++) {
-            for (int y = 0; y < gridSize.y; y++) {
-                pathNodeIndex = CalculateIndex(x, y, gridSize.x);
-                FindPathJob.PathNode pathNode = pathNodeArray[pathNodeIndex];
-
-                // pathNode.gCost = int.MaxValue;  //Original
-                pathNode.gCost = 1000000;
-                pathNode.hCost = CalculateDistanceCost(new int2(x, y), endPosition);
-                pathNode.CalculateFCost();
-
-                pathNode.cameFromNodeIndex = -1;
-
-                pathNodeArray[pathNodeIndex] = pathNode;
-            }
+        currentSearchId++;
+        if(currentSearchId == int.MaxValue){
+            currentSearchId = 1;
+            ResetSearchIds();
         }
 
         FindPathJob findPathJob = new FindPathJob { 
@@ -86,7 +91,7 @@ public class Pathfinding {
             gridSize = gridSize,
             gridOffset = gridOffset,
             pathNodeArray = pathNodeArray,
-            
+            searchId = currentSearchId,
         };
         JobHandle jobhandle = findPathJob.Schedule();
         jobhandle.Complete();
@@ -98,15 +103,27 @@ public class Pathfinding {
         
         pathVectorList.Dispose();
 
-        // Debug.Log("Time: " + ((Time.realtimeSinceStartup - startTime) * 1000f));
         return targetVectorList;
     }
 
+    public void WarmUp(){
+        FindPath(new int2(1, 1), new int2(2, 1));
+    }
+
     private List<Vector2> MakeTargetPosition(NativeArray<Vector2> pathVectorList){
-        List<Vector2>  targetVectorList = new List<Vector2>();
-        foreach (Vector3 vector in pathVectorList)
-        {   
-            targetVectorList.Add(vector);
+        Vector2 pathInfo = pathVectorList[0];
+        if (pathInfo == new Vector2(0.01f, 0.01f)) {
+            List<Vector2> didntFindPathList = new List<Vector2>(1);
+            didntFindPathList.Add(pathInfo);
+            return didntFindPathList;
+        }
+
+        int pathLength = Mathf.Max(0, (int)pathInfo.x);
+        int copyCount = Mathf.Min(pathLength, pathVectorList.Length - 1);
+        List<Vector2> targetVectorList = new List<Vector2>(copyCount + 1);
+        targetVectorList.Add(pathInfo);
+        for (int i = 1; i <= copyCount; i++) {
+            targetVectorList.Add(pathVectorList[i]);
         }
 
         return targetVectorList;
@@ -115,6 +132,14 @@ public class Pathfinding {
     private int CalculateIndex(int x, int y, int gridWidth) {
         return x + y * gridWidth; // original
         // return x+gridOffset.x + (y + gridOffset.y)*gridWidth;
+    }
+
+    private bool IsPositionInsideGrid(int2 gridPosition) {
+        return
+            gridPosition.x >= 0 &&
+            gridPosition.y >= 0 &&
+            gridPosition.x < gridSize.x &&
+            gridPosition.y < gridSize.y;
     }
 
     private int CalculateDistanceCost(int2 aPosition, int2 bPosition) {
@@ -169,6 +194,9 @@ public class Pathfinding {
     // }
 
     public void SetWallsPlace(Tilemap tilemap){
+        if(tilemap == null){
+            return;
+        }
 
         FindPathJob.PathNode walkablePathNode;
         int2 wallPosition;
@@ -179,6 +207,9 @@ public class Pathfinding {
  
             // Tile is not empty; do stuff
             wallPosition =GetXY(position);
+            if(!IsPositionInsideGrid(wallPosition)){
+                continue;
+            }
             walkablePathNode = pathNodeArray[CalculateIndex(wallPosition[0], wallPosition[1], gridSize.x)];
             walkablePathNode.SetIsWalkable(false);
             pathNodeArray[CalculateIndex(wallPosition[0], wallPosition[1], gridSize.x)] = walkablePathNode;
@@ -197,6 +228,9 @@ public class Pathfinding {
  
             // Tile is not empty; do stuff
             setPosition =GetXY(position);
+            if(!IsPositionInsideGrid(setPosition)){
+                continue;
+            }
             pathNode = pathNodeArray[CalculateIndex(setPosition[0], setPosition[1], gridSize.x)];
             pathNode.gCostWeight = cost;
             pathNodeArray[CalculateIndex(setPosition[0], setPosition[1], gridSize.x)] = pathNode;
@@ -211,6 +245,9 @@ public class Pathfinding {
         foreach (Vector3 coordinate in coordinates)
         {
             setPosition =GetXY(coordinate);
+            if(!IsPositionInsideGrid(setPosition)){
+                continue;
+            }
             pathNode = pathNodeArray[CalculateIndex(setPosition[0], setPosition[1], gridSize.x)];
             pathNode.gCostWeight = cost;
             pathNodeArray[CalculateIndex(setPosition[0], setPosition[1], gridSize.x)] = pathNode;
@@ -259,6 +296,7 @@ public class Pathfinding {
         public NativeArray<Vector2> pathVectorList;
         public int2 gridSize;
         public int2 gridOffset;
+        public int searchId;
 
         public NativeArray<PathNode> pathNodeArray;
 
@@ -317,35 +355,31 @@ public class Pathfinding {
             neighbourOffsetArray[3] = new int2(0, -1); // Down
             
             int endNodeIndex = CalculateIndex(endPosition.x, endPosition.y, gridSize.x);
+            NativeArray<byte> openFlags = new NativeArray<byte>(pathNodeArray.Length, Allocator.Temp);
+            NativeArray<byte> closedFlags = new NativeArray<byte>(pathNodeArray.Length, Allocator.Temp);
 
             PathNode startNode = pathNodeArray[CalculateIndex(startPosition.x, startPosition.y, gridSize.x)];
+            PrepareNode(ref startNode, endPosition);
             startNode.gCost = 0;
             startNode.CalculateFCost();
             pathNodeArray[startNode.index] = startNode;
 
-            NativeList<int> openList = new NativeList<int>(Allocator.Temp);
-            NativeList<int> closedList = new NativeList<int>(Allocator.Temp);
+            NativeList<int> openHeap = new NativeList<int>(Allocator.Temp);
 
-            openList.Add(startNode.index);
+            HeapAdd(ref openHeap, startNode.index, pathNodeArray);
+            openFlags[startNode.index] = 1;
 
-            while (openList.Length > 0) {
-                int currentNodeIndex = GetLowestCostFNodeIndex(openList, pathNodeArray);
+            while (openHeap.Length > 0) {
+                int currentNodeIndex = HeapPopMin(ref openHeap, pathNodeArray);
                 PathNode currentNode = pathNodeArray[currentNodeIndex];
 
                 if (currentNodeIndex == endNodeIndex) {
                     // Reached our destination!
                     break;
                 }
+                openFlags[currentNodeIndex] = 0;
 
-                // Remove current node from Open List
-                for (int i = 0; i < openList.Length; i++) {
-                    if (openList[i] == currentNodeIndex) {
-                        openList.RemoveAtSwapBack(i);
-                        break;
-                    }
-                }
-
-                closedList.Add(currentNodeIndex);
+                closedFlags[currentNodeIndex] = 1;
 
                 for (int i = 0; i < neighbourOffsetArray.Length; i++) {
                     int2 neighbourOffset = neighbourOffsetArray[i];
@@ -358,12 +392,13 @@ public class Pathfinding {
 
                     int neighbourNodeIndex = CalculateIndex(neighbourPosition.x, neighbourPosition.y, gridSize.x);
 
-                    if (closedList.Contains(neighbourNodeIndex)) {
+                    if (closedFlags[neighbourNodeIndex] != 0) {
                         // Already searched this node
                         continue;
                     }
 
                     PathNode neighbourNode = pathNodeArray[neighbourNodeIndex];
+                    PrepareNode(ref neighbourNode, endPosition);
                     if (!neighbourNode.isWalkable) {
                         // Not walkable
                         continue;
@@ -379,8 +414,11 @@ public class Pathfinding {
 		                neighbourNode.CalculateFCost();
 		                pathNodeArray[neighbourNodeIndex] = neighbourNode;
 
-		                if (!openList.Contains(neighbourNode.index)) {
-			                openList.Add(neighbourNode.index);
+		                if (openFlags[neighbourNode.index] == 0) {
+			                HeapAdd(ref openHeap, neighbourNode.index, pathNodeArray);
+                            openFlags[neighbourNode.index] = 1;
+		                } else {
+                            HeapifyUp(ref openHeap, neighbourNode.heapIndex, pathNodeArray);
 		                }
 	                }
 
@@ -388,9 +426,9 @@ public class Pathfinding {
             }
 
             PathNode endNode = pathNodeArray[endNodeIndex];
+            PrepareNode(ref endNode, endPosition);
             if (endNode.cameFromNodeIndex == -1) {
                 // Didn't find a path!
-                Debug.Log("<color=red>"+"Didn't find a path!"+"</color>");
                 pathVectorList[0] = new Vector2(0.01f, 0.01f);
             } else {
                 // Found a path
@@ -408,8 +446,9 @@ public class Pathfinding {
 
             // pathNodeArray.Dispose();
             neighbourOffsetArray.Dispose();
-            openList.Dispose();
-            closedList.Dispose();
+            openHeap.Dispose();
+            openFlags.Dispose();
+            closedFlags.Dispose();
         }
         
         private NativeList<int2> CalculatePath(NativeArray<PathNode> pathNodeArray, PathNode endNode) {
@@ -451,16 +490,108 @@ public class Pathfinding {
             return MOVE_DIAGONAL_COST * math.min(xDistance, yDistance) + MOVE_STRAIGHT_COST * remaining;
         }
 
-    
-        private int GetLowestCostFNodeIndex(NativeList<int> openList, NativeArray<PathNode> pathNodeArray) {
-            PathNode lowestCostPathNode = pathNodeArray[openList[0]];
-            for (int i = 1; i < openList.Length; i++) {
-                PathNode testPathNode = pathNodeArray[openList[i]];
-                if (testPathNode.fCost < lowestCostPathNode.fCost) {
-                    lowestCostPathNode = testPathNode;
-                }
+        private void PrepareNode(ref PathNode pathNode, int2 targetPosition) {
+            if (pathNode.searchId == searchId) {
+                return;
             }
-            return lowestCostPathNode.index;
+
+            pathNode.searchId = searchId;
+            pathNode.gCost = 1000000;
+            pathNode.hCost = CalculateDistanceCost(new int2(pathNode.x, pathNode.y), targetPosition);
+            pathNode.cameFromNodeIndex = -1;
+            pathNode.heapIndex = -1;
+            pathNode.CalculateFCost();
+        }
+
+        private void HeapAdd(ref NativeList<int> heap, int nodeIndex, NativeArray<PathNode> pathNodeArray) {
+            heap.Add(nodeIndex);
+            PathNode pathNode = pathNodeArray[nodeIndex];
+            pathNode.heapIndex = heap.Length - 1;
+            pathNodeArray[nodeIndex] = pathNode;
+            HeapifyUp(ref heap, pathNode.heapIndex, pathNodeArray);
+        }
+
+        private int HeapPopMin(ref NativeList<int> heap, NativeArray<PathNode> pathNodeArray) {
+            int minNodeIndex = heap[0];
+            int lastHeapIndex = heap.Length - 1;
+            int lastNodeIndex = heap[lastHeapIndex];
+
+            heap.RemoveAt(lastHeapIndex);
+
+            PathNode minNode = pathNodeArray[minNodeIndex];
+            minNode.heapIndex = -1;
+            pathNodeArray[minNodeIndex] = minNode;
+
+            if (heap.Length > 0) {
+                heap[0] = lastNodeIndex;
+                PathNode lastNode = pathNodeArray[lastNodeIndex];
+                lastNode.heapIndex = 0;
+                pathNodeArray[lastNodeIndex] = lastNode;
+                HeapifyDown(ref heap, 0, pathNodeArray);
+            }
+
+            return minNodeIndex;
+        }
+
+        private void HeapifyUp(ref NativeList<int> heap, int heapIndex, NativeArray<PathNode> pathNodeArray) {
+            while (heapIndex > 0) {
+                int parentIndex = (heapIndex - 1) / 2;
+                if (CompareNodeCost(heap[heapIndex], heap[parentIndex], pathNodeArray) >= 0) {
+                    break;
+                }
+
+                SwapHeapNodes(ref heap, heapIndex, parentIndex, pathNodeArray);
+                heapIndex = parentIndex;
+            }
+        }
+
+        private void HeapifyDown(ref NativeList<int> heap, int heapIndex, NativeArray<PathNode> pathNodeArray) {
+            while (true) {
+                int leftChildIndex = heapIndex * 2 + 1;
+                if (leftChildIndex >= heap.Length) {
+                    break;
+                }
+
+                int rightChildIndex = leftChildIndex + 1;
+                int smallestChildIndex = leftChildIndex;
+                if (rightChildIndex < heap.Length &&
+                    CompareNodeCost(heap[rightChildIndex], heap[leftChildIndex], pathNodeArray) < 0) {
+                    smallestChildIndex = rightChildIndex;
+                }
+
+                if (CompareNodeCost(heap[heapIndex], heap[smallestChildIndex], pathNodeArray) <= 0) {
+                    break;
+                }
+
+                SwapHeapNodes(ref heap, heapIndex, smallestChildIndex, pathNodeArray);
+                heapIndex = smallestChildIndex;
+            }
+        }
+
+        private int CompareNodeCost(int leftNodeIndex, int rightNodeIndex, NativeArray<PathNode> pathNodeArray) {
+            PathNode leftNode = pathNodeArray[leftNodeIndex];
+            PathNode rightNode = pathNodeArray[rightNodeIndex];
+
+            if (leftNode.fCost != rightNode.fCost) {
+                return leftNode.fCost - rightNode.fCost;
+            }
+
+            return leftNode.hCost - rightNode.hCost;
+        }
+
+        private void SwapHeapNodes(ref NativeList<int> heap, int leftHeapIndex, int rightHeapIndex, NativeArray<PathNode> pathNodeArray) {
+            int leftNodeIndex = heap[leftHeapIndex];
+            int rightNodeIndex = heap[rightHeapIndex];
+            heap[leftHeapIndex] = rightNodeIndex;
+            heap[rightHeapIndex] = leftNodeIndex;
+
+            PathNode leftNode = pathNodeArray[leftNodeIndex];
+            leftNode.heapIndex = rightHeapIndex;
+            pathNodeArray[leftNodeIndex] = leftNode;
+
+            PathNode rightNode = pathNodeArray[rightNodeIndex];
+            rightNode.heapIndex = leftHeapIndex;
+            pathNodeArray[rightNodeIndex] = rightNode;
         }
 
         public struct PathNode {
@@ -477,6 +608,8 @@ public class Pathfinding {
 
             public int cameFromNodeIndex;
             public int gCostWeight; //Add Hiro877
+            public int searchId;
+            public int heapIndex;
 
             public void CalculateFCost() {
                 // fCost = gCost + hCost;  //Original

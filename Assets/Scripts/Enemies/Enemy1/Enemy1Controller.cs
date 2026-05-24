@@ -16,6 +16,7 @@ public class Enemy1Controller : MonoBehaviour
         Returning,
         GameOver,
         OnCollidedMobileWall,
+        SmokeSearching,
     }
 
     // private static string TAG ="Enemy1Controller: ";
@@ -23,6 +24,7 @@ public class Enemy1Controller : MonoBehaviour
     private Enemy1 enemy;
     private ImtStateMachine<Enemy1Controller> stateMachine;
     [SerializeField] private int enemyId;
+    [SerializeField] private FloorLevel fixedFloor = FloorLevel.First;
     [SerializeField] internal float moveSpeed = 1f; //追跡スピード
     private Vector3 returningPos;
     internal Rigidbody2D rb2D;
@@ -39,18 +41,34 @@ public class Enemy1Controller : MonoBehaviour
     public bool isActive{get; private set;} = false;
     [SerializeField] private Vector2 ChasingAreaMinVec;
     [SerializeField] private Vector2 ChasingAreaMaxVec;
+    [SerializeField] private float returnArrivalDistance = 0.06f;
+    [SerializeField] private float repathInterval = 1f;
+    [SerializeField] private float minImmediateRepathInterval = 0.2f;
+    [SerializeField] private int immediateRepathGridDriftThreshold = 1;
+    [SerializeField] private bool debugStateLog = false;
 
     /* RaycastHit2D */
     private RaycastHit2D hit;
-    private int layerMask = 1 << 6| 1 << 7; //Player, MobileWalls, Collider1F
+    [SerializeField] private LayerMask playerLayerMask = 1 << 6;
+    [SerializeField] private LayerMask obstacleLayerMask1F = (1 << 7) | (1 << 8);
+    [SerializeField] private LayerMask obstacleLayerMask2F = 1 << 8;
+    [SerializeField] private Vector2 raycastBoxSize = new Vector2(0.8f, 0.5f);
+    [SerializeField] private bool debugRaycast = false;
     [SerializeField] private Vector2 rayCastDirect;
     [SerializeField] private float raycastDistance = 0;
     private Vector3 tmpVec;
     private GenericAnimState tmpAnimState;
+    private Vector2 smokeSearchDirection;
+    private float smokeSearchEndTime;
+    private int2 lastRequestedPlayerGrid;
+    private bool hasLastRequestedPlayerGrid = false;
+    private float nextImmediateRepathTime = 0f;
+    private bool isRepathRegistered = false;
+    private bool isReturnPathRegistered = false;
 
     /* Pathfinding */
     private Pathfinding pathfinding;
-    private int2 gridOffset = new int2(-11, -11);
+    private int2 gridOffset = new int2(-12, -12);
     [SerializeField] List<Vector3> gCosts;
     /* Pathfinding End */
 
@@ -71,24 +89,29 @@ public class Enemy1Controller : MonoBehaviour
         stateMachine.AddTransition<ReturningState, ObservingState>((int)StateEventId.Observing);
         stateMachine.AddTransition<ChasingState, OnCollidedMobileWallState>((int)StateEventId.OnCollidedMobileWall);
         stateMachine.AddTransition<OnCollidedMobileWallState, ReturningState>((int)StateEventId.Returning);
+        stateMachine.AddTransition<ChasingState, SmokeSearchingState>((int)StateEventId.SmokeSearching);
+        stateMachine.AddTransition<SmokeSearchingState, ReturningState>((int)StateEventId.Returning);
+        stateMachine.AddTransition<SmokeSearchingState, ChasingState>((int)StateEventId.Chasing);
 
         stateMachine.AddAnyTransition<GameOverState>((int)StateEventId.GameOver);
 
         stateMachine.SetStartState<ObservingState>();
 
-        enemy = new Enemy1(this, new int2(-11, -11), enemyAnim, startAnimState);
+        enemy = new Enemy1(this, gridOffset, enemyAnim, startAnimState);
 
 
         /* PathFinding */
         // Vector3 gridOffsetVec3 = new Vector3(gridOffset.x, gridOffset.y, 0);
-        pathfinding = new Pathfinding(new int2(100, 100), gridOffset);
-        pathfinding.SetWallsPlace(EnemyManager1F.instance.cantWalk1F);
-        pathfinding.SetGCost(gCosts, 1000000);
+        pathfinding = EnemyManager1F.instance.GetSharedPathfinding(fixedFloor, gCosts);
 
     }
 
     public void FixedUpdate(){
         stateMachine.Update();
+    }
+
+    public FloorLevel GetFixedFloor(){
+        return fixedFloor;
     }
 
     private void OnCollisionEnter2D(Collision2D collision){
@@ -101,7 +124,7 @@ public class Enemy1Controller : MonoBehaviour
         }
 
         if(collision.gameObject.tag == "Player"){
-            if(transform.position.z == collision.gameObject.transform.position.z){
+            if(IsSameFloorAsPlayer()){
                 // Game End;
                 GameOver();
                 EnemyManager1F.instance.GameOver();
@@ -120,7 +143,12 @@ public class Enemy1Controller : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D collision)
     {
-        if(collision.gameObject.tag == "PlayerCircle"){
+        if(collision.gameObject.name.Contains("[Magic]Smoke")){
+            EnterSmoke();
+            return;
+        }
+
+        if(collision.gameObject.tag == "PlayerCircle" && IsSameFloorAsPlayer()){
             GameUtils.SetAlpha(spriteRenderer, 1f);
         }
     }
@@ -130,10 +158,6 @@ public class Enemy1Controller : MonoBehaviour
         if(collision.gameObject.tag == "PlayerCircle"){
             GameUtils.SetAlpha(spriteRenderer, 0f);
         }
-    }
-
-    private void OnDestroy() {
-        pathfinding.Destroy();
     }
 
     // private void SetStartState(){
@@ -156,15 +180,16 @@ public class Enemy1Controller : MonoBehaviour
     private class ObservingState : ImtStateMachine<Enemy1Controller>.State
     {
         protected override void Enter(){
-            Debug.Log("ObservingState: Enter");
+            if(Context.debugStateLog) Debug.Log("ObservingState: Enter");
             Context.isEnterRecognitionArea = false;
             Context.isActive = false;
             Context.StopMoving();
+            Context.hasLastRequestedPlayerGrid = false;
         }
 
         protected override void Update(){
             if(Context.isEnterRecognitionArea){
-                Debug.Log("ObservingState: !!!!!!!!!!!!!!!!!!!!!!!!!!");
+                if(Context.debugStateLog) Debug.Log("ObservingState: PlayerDetected");
                 Context.stateMachine.SendEvent((int)StateEventId.Chasing);
                 // Context.audioSource.PlayOneShot(Context.roamingSound); //Thinking: Specification
                 return;
@@ -176,8 +201,10 @@ public class Enemy1Controller : MonoBehaviour
     private class ChasingState : ImtStateMachine<Enemy1Controller>.State
     {
         protected override void Enter(){
-            Debug.Log("ChasingState: Enter");
-            Context.PeriodicFindPath1F();
+            if(Context.debugStateLog) Debug.Log("ChasingState: Enter");
+            Context.hasLastRequestedPlayerGrid = false;
+            Context.nextImmediateRepathTime = 0f;
+            Context.RegisterRepath();
             Context.isActive=true;
             EnemyManager1F.instance.isActive=true;
             MainGameScene.instance.PlayBGM(AudioManager.BgmStateId.EnemyIsActive);
@@ -187,6 +214,7 @@ public class Enemy1Controller : MonoBehaviour
                 Context.stateMachine.SendEvent((int)StateEventId.Returning);
                 return;
             }
+            Context.TryImmediateRepath();
             if(Context.enemy.Chase()){
                 /* Save Script for Foot Step Sound */
                 // Context.MovingSoundManagement();
@@ -207,7 +235,7 @@ public class Enemy1Controller : MonoBehaviour
 
 
         protected override void Exit(){
-            Context.CancelPeriodicFindPath("FindPath1F");
+            Context.UnregisterRepath();
 
             // CancelInvoke("PlaySound");
             // if (audioSource.isPlaying) {
@@ -220,18 +248,29 @@ public class Enemy1Controller : MonoBehaviour
     {
         protected override void Enter(){
             // Debug.Log("ReturningState: Enter");
-            // Context.enemy.InitFinding(Context.returningPos, EnemyManager1F.instance.pathfinding);
-            Context.enemy.InitFinding(Context.returningPos, Context.pathfinding);
+            Context.RegisterReturnPath();
             Context.isActive=false;
+            Context.hasLastRequestedPlayerGrid = false;
         }
         protected override void Update(){
+            if(Context.HasReturnedToStart()){
+                Context.SnapToReturningPosition();
+                Context.stateMachine.SendEvent((int)StateEventId.Observing);
+                return;
+            }
+
             if(!Context.enemy.Chase()){
                 // If the Player is out of the tracking range immediately after starting the tracking
                 Context.enemy.MoveTowards(Context.transform.position, Context.returningPos, GameUtils.ReverseGeneric4DirectState(Context.startAnimState));
-                if(Context.transform.position == Context.returningPos){
+                if(Context.HasReturnedToStart()){
+                    Context.SnapToReturningPosition();
                     Context.stateMachine.SendEvent((int)StateEventId.Observing);
                 }
             }
+        }
+
+        protected override void Exit(){
+            Context.UnregisterReturnPath();
         }
     }
 
@@ -250,6 +289,28 @@ public class Enemy1Controller : MonoBehaviour
         }
     }
 
+    private class SmokeSearchingState : ImtStateMachine<Enemy1Controller>.State
+    {
+        protected override void Enter(){
+            Context.tmpAnimState = Context.enemy.GetAnimState();
+            Context.smokeSearchDirection = Context.ConvertAnimStateToDirection(Context.tmpAnimState);
+            Context.smokeSearchEndTime = Time.time + 1f;
+            Context.UnregisterRepath();
+            Context.enemy.Pause();
+        }
+
+        protected override void Update(){
+            if(Context.RayCastToPlayer(Context.smokeSearchDirection)){
+                Context.stateMachine.SendEvent((int)StateEventId.Chasing);
+                return;
+            }
+
+            if(Time.time >= Context.smokeSearchEndTime){
+                Context.stateMachine.SendEvent((int)StateEventId.Returning);
+            }
+        }
+    }
+
     private class GameOverState : ImtStateMachine<Enemy1Controller>.State
     {
         protected override void Enter(){
@@ -258,14 +319,28 @@ public class Enemy1Controller : MonoBehaviour
         }
     }
 
-    private void FindPath1F(){
+    private void FindPath1F(bool force = false){
+        if(!IsSameFloorAsPlayer()){
+            stateMachine.SendEvent((int)StateEventId.Returning);
+            return;
+        }
+
+        Vector3 playerPosition = MainGameScene.instance.GetPlayerPostion()+new Vector3(0f, -0.125f, 0f);
+        int2 playerGrid = pathfinding.GetXY(playerPosition);
+        if(!force && hasLastRequestedPlayerGrid && playerGrid.Equals(lastRequestedPlayerGrid)){
+            return;
+        }
+
+        lastRequestedPlayerGrid = playerGrid;
+        hasLastRequestedPlayerGrid = true;
+
         /* PlayerPos=playerPos+offset(player_scale*0.5f) */
         // enemy.FindPath(transform.position, MainGameScene.instance.GetPlayerPostion()+new Vector3(0f, 0.05f, 0f), EnemyManager1F.instance.pathfinding);
-        enemy.FindPath(transform.position, MainGameScene.instance.GetPlayerPostion()+new Vector3(0f, 0.05f, 0f), pathfinding);
+        enemy.FindPath(transform.position, playerPosition, pathfinding);
     }
     private void PeriodicFindPath1F(){
         // InvokeRepeating("FindPath1F", 0f, 2f);   //TODO 秒数の調整必要アリ
-        InvokeRepeating("FindPath1F", 0f, 0.5f);
+        InvokeRepeating("FindPath1F", 0f, repathInterval);
     }
 
     private void CancelPeriodicFindPath(string periodicName){
@@ -273,12 +348,99 @@ public class Enemy1Controller : MonoBehaviour
     }
 
 
+    public void RunScheduledRepath(){
+        if(!stateMachine.IsCurrentState<ChasingState>()){
+            return;
+        }
+
+        FindPath1F();
+    }
+
+    public void RunScheduledReturnPath(){
+        if(!stateMachine.IsCurrentState<ReturningState>()){
+            return;
+        }
+
+        enemy.InitFinding(returningPos, pathfinding);
+        isReturnPathRegistered = false;
+    }
+
+    public float GetRepathInterval(){
+        return repathInterval;
+    }
+
+    private void TryImmediateRepath(){
+        if(Time.time < nextImmediateRepathTime){
+            return;
+        }
+
+        int2 playerGrid = pathfinding.GetXY(GetCurrentPlayerChasePosition());
+        if(hasLastRequestedPlayerGrid && GetGridDistance(playerGrid, lastRequestedPlayerGrid) < immediateRepathGridDriftThreshold){
+            return;
+        }
+
+        FindPath1F(true);
+        nextImmediateRepathTime = Time.time + minImmediateRepathInterval;
+        EnemyManager1F.instance.DelayNextRepath(this, repathInterval);
+    }
+
+    private int GetGridDistance(int2 a, int2 b){
+        return Mathf.Max(Mathf.Abs(a.x - b.x), Mathf.Abs(a.y - b.y));
+    }
+
+    private void RegisterRepath(){
+        if(isRepathRegistered){
+            EnemyManager1F.instance.MarkRepathDueNow(this);
+            return;
+        }
+
+        EnemyManager1F.instance.RegisterChasingEnemy(this);
+        isRepathRegistered = true;
+    }
+
+    private void UnregisterRepath(){
+        if(!isRepathRegistered){
+            return;
+        }
+
+        EnemyManager1F.instance.UnregisterChasingEnemy(this);
+        isRepathRegistered = false;
+    }
+
+    private void RegisterReturnPath(){
+        if(isReturnPathRegistered){
+            return;
+        }
+
+        EnemyManager1F.instance.RegisterReturningEnemy(this);
+        isReturnPathRegistered = true;
+    }
+
+    private void UnregisterReturnPath(){
+        if(!isReturnPathRegistered){
+            return;
+        }
+
+        EnemyManager1F.instance.UnregisterReturningEnemy(this);
+        isReturnPathRegistered = false;
+    }
+
     internal void EndFindingPath(){
         rb2D.linearVelocity = Vector2.zero;
+        if(stateMachine.IsCurrentState<ChasingState>()){
+            FindPath1F(true);
+            return;
+        }
+
         if(stateMachine.IsCurrentState<ReturningState>()){
+            SnapToReturningPosition();
             stateMachine.SendEvent((int)StateEventId.Observing);
             return;
         }
+    }
+
+    internal Vector3 GetCurrentPlayerChasePosition(){
+        return MainGameScene.instance.GetPlayerPostion()+new Vector3(0f, -0.125f, 0f);
     }
 
     private void StopMoving(){
@@ -299,18 +461,58 @@ public class Enemy1Controller : MonoBehaviour
     }
 
     private void RayCastToPlayer(){
-        // hit = Physics2D.Raycast(transform.position, rayCastDirect, raycastDistance, layerMask);
-        hit = Physics2D.BoxCast(transform.position,new Vector2(0.8f, 0.5f), 0, rayCastDirect, raycastDistance, layerMask);
-        if (hit.collider != null)
-        {
-            // Debug.Log("RayCast Hit: " + hit.collider.gameObject.name);
-            if (hit.collider.tag == "Player")
-            {
-                if (transform.position.z == hit.collider.gameObject.transform.position.z)
-                {
-                    isEnterRecognitionArea = true;
-                }
-            }
+        if(TryRayCastToPlayer(rayCastDirect)){
+            isEnterRecognitionArea = true;
+        }
+    }
+
+    private bool RayCastToPlayer(Vector2 direction){
+        return TryRayCastToPlayer(direction);
+    }
+
+    private bool TryRayCastToPlayer(Vector2 direction){
+        int layerMask = GetRaycastLayerMask();
+        hit = Physics2D.BoxCast(
+            transform.position,
+            raycastBoxSize,
+            0,
+            direction,
+            raycastDistance,
+            layerMask);
+
+        if(debugRaycast && hit.collider != null){
+            Debug.Log($"Enemy1 Raycast Hit: {name}, floor={fixedFloor}, hit={hit.collider.name}, tag={hit.collider.tag}");
+        }
+
+        return hit.collider != null && hit.collider.CompareTag("Player") && IsSameFloorAsPlayer();
+    }
+
+    private int GetRaycastLayerMask(){
+        LayerMask obstacleLayerMask = fixedFloor == FloorLevel.First ? obstacleLayerMask1F : obstacleLayerMask2F;
+        return playerLayerMask | obstacleLayerMask;
+    }
+
+    private bool IsSameFloorAsPlayer(){
+        return MainGameScene.instance.GetPlayerFloor() == fixedFloor;
+    }
+
+    private void EnterSmoke(){
+        if(!stateMachine.IsCurrentState<ChasingState>()) return;
+        stateMachine.SendEvent((int)StateEventId.SmokeSearching);
+    }
+
+    private Vector2 ConvertAnimStateToDirection(GenericAnimState animState){
+        switch(animState){
+            case GenericAnimState.Front:
+                return Vector2.down;
+            case GenericAnimState.Back:
+                return Vector2.up;
+            case GenericAnimState.Right:
+                return Vector2.right;
+            case GenericAnimState.Left:
+                return Vector2.left;
+            default:
+                return rayCastDirect;
         }
     }
 
@@ -318,6 +520,27 @@ public class Enemy1Controller : MonoBehaviour
         if(transform.position.x < ChasingAreaMinVec.x || transform.position.x > ChasingAreaMaxVec.x) return true;
         if(transform.position.y < ChasingAreaMinVec.y || transform.position.y > ChasingAreaMaxVec.y) return true;
         return false;
+    }
+
+    private bool HasReturnedToStart(){
+        return Vector2.Distance(transform.position, returningPos) <= returnArrivalDistance;
+    }
+
+    private void SnapToReturningPosition(){
+        rb2D.linearVelocity = Vector2.zero;
+        rb2D.position = returningPos;
+        transform.position = returningPos;
+    }
+
+    private void OnDrawGizmosSelected(){
+        Vector3 direction = new Vector3(rayCastDirect.x, rayCastDirect.y, 0f);
+        if(direction.sqrMagnitude <= 0f){
+            return;
+        }
+
+        Gizmos.color = fixedFloor == FloorLevel.Second ? Color.cyan : Color.yellow;
+        Gizmos.DrawWireCube(transform.position + direction.normalized * raycastDistance, raycastBoxSize);
+        Gizmos.DrawLine(transform.position, transform.position + direction.normalized * raycastDistance);
     }
     /*********************/
     /*** BackUp Script ***/

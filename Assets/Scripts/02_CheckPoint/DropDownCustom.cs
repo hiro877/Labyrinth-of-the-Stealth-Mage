@@ -161,32 +161,24 @@ public class DropDownCustom : MonoBehaviour
 
     public void ChangeLocalization(){
         Debug.Log("ChangeLocalization");
-        // LocalizationSettings.StringDatabase.ReleaseTable("MenuStringTable");
-        StringTable _stringTable = new LocalizedStringTable {TableReference = "MenuStringTable"}.GetTable();
-        // var _stringTable = await LocalizationSettings.StringDatabase.GetTableAsync(targetTableName).Task;
+        // StringTable _stringTable = new LocalizedStringTable {TableReference = "MenuStringTable"}.GetTable();
 
-        // slateMessage.text = _stringTable.GetEntry(Key).GetLocalizedString();
-        m_Texts[0]=_stringTable.GetEntry("OptionaDifficultyTextValueA1").GetLocalizedString();
-        m_Texts_child[0]=_stringTable.GetEntry("OptionaDifficultyTextValueA2").GetLocalizedString();
-        contents_Texts[0]=_stringTable.GetEntry("OptionaDifficultyTextValueA3").GetLocalizedString();
-        m_Texts[1]=_stringTable.GetEntry("OptionaDifficultyTextValueB1").GetLocalizedString();
-        m_Texts_child[1]=_stringTable.GetEntry("OptionaDifficultyTextValueB2").GetLocalizedString();
-        contents_Texts[1]=_stringTable.GetEntry("OptionaDifficultyTextValueB3").GetLocalizedString();
-        m_Texts[2]=_stringTable.GetEntry("OptionaDifficultyTextValueC1").GetLocalizedString();
-        m_Texts_child[2]=_stringTable.GetEntry("OptionaDifficultyTextValueC2").GetLocalizedString();
-        contents_Texts[2]=_stringTable.GetEntry("OptionaDifficultyTextValueC3").GetLocalizedString();
-
-        // Debug.Log(m_Texts[0] + m_Texts[1] + m_Texts[2]);
-        // Debug.Log(m_Texts_child[0] + m_Texts_child[1] + m_Texts_child[2]);
-        // Debug.Log(contents_Texts[0] + contents_Texts[1] + contents_Texts[2]);
-        InitSet(PlayerSceneData.difficultyValue);
-        // SetText();
-        int i = 0;
-        foreach (var option in m_Dropdown.options)
-        {
-            option.text = contents_Texts[i];
-            i++;
-        }
+        // m_Texts[0]=_stringTable.GetEntry("OptionaDifficultyTextValueA1").GetLocalizedString();
+        // m_Texts_child[0]=_stringTable.GetEntry("OptionaDifficultyTextValueA2").GetLocalizedString();
+        // contents_Texts[0]=_stringTable.GetEntry("OptionaDifficultyTextValueA3").GetLocalizedString();
+        // m_Texts[1]=_stringTable.GetEntry("OptionaDifficultyTextValueB1").GetLocalizedString();
+        // m_Texts_child[1]=_stringTable.GetEntry("OptionaDifficultyTextValueB2").GetLocalizedString();
+        // contents_Texts[1]=_stringTable.GetEntry("OptionaDifficultyTextValueB3").GetLocalizedString();
+        // m_Texts[2]=_stringTable.GetEntry("OptionaDifficultyTextValueC1").GetLocalizedString();
+        // m_Texts_child[2]=_stringTable.GetEntry("OptionaDifficultyTextValueC2").GetLocalizedString();
+        // contents_Texts[2]=_stringTable.GetEntry("OptionaDifficultyTextValueC3").GetLocalizedString();
+        // InitSet(PlayerSceneData.difficultyValue);
+        // int i = 0;
+        // foreach (var option in m_Dropdown.options)
+        // {
+        //     option.text = contents_Texts[i];
+        //     i++;
+        // }
         
     }
 

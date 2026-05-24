@@ -15,8 +15,10 @@ namespace Hiro877.Utils {
     // public static class ShaderProperty{
     //     public static readonly int Color = Shader.PropertyToID("_Color");
     // }
-    public static class ProductProperty{
+    public static class ProductProperty
+    {
         public static readonly string CheckPointScene = "";
+        public static readonly string TitleScene = "TitleScene";
 #if PRODUCT_VERSION
         // public static readonly string CheckPointScene = "CheckPointProduct";
         public static readonly string CheckPointScene = "Map";
@@ -28,7 +30,7 @@ namespace Hiro877.Utils {
 #if DISTRIBUTION_VERSION
         public static readonly string CheckPointScene = "CheckPoint";
 #endif
-        }
+    }
     public static class AnimationProperty{
         /* Common */
         public static readonly int Idle = Animator.StringToHash("Idle");

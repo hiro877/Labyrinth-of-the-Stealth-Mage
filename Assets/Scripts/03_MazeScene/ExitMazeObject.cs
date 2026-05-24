@@ -20,10 +20,14 @@ public class ExitMazeObject : MonoBehaviour
     }
 
     private void OnCollisionEnter2D(Collision2D collision){
-        if(collision.gameObject.tag == "Player"){
+        // Debug.Log("ExitMazeObject: OnCollisionEnter2D");
+        if (collision.gameObject.tag == "Player")
+        {
+            // Debug.Log("ExitMazeObject: OnCollisionEnter2D");
             MainGameScene.instance.WaitingLoadScene();
-            if(stageId==7) MainGameScene.instance.StopCameraScroll();
-            if(doorShutterAnimator != null){
+            if (stageId == 7) MainGameScene.instance.StopCameraScroll();
+            if (doorShutterAnimator != null)
+            {
                 doorShutterAnimator.Play("doorshutter_close");
                 isPlayingDoorShutterAnim = true;
                 // // UI EchoNumを削除する
@@ -31,7 +35,8 @@ public class ExitMazeObject : MonoBehaviour
 
                 // if(isClosedDoorShutter) CheckPointManager.instance.MoveGameScene(sceneName, initPos);
             }
-            else{
+            else
+            {
                 MainGameScene.instance.ExitMazeScene();
             }
 

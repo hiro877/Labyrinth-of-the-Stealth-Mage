@@ -43,6 +43,8 @@ public class CanvasManager : MonoBehaviour
     }
 
     private void Start() {
+        ResolveCanvasScripts();
+
         gameCanvasObjects = new GameObject[gameCanvas.transform.childCount];
 
         for (int i = 0; i < gameCanvas.transform.childCount; i++)
@@ -71,6 +73,19 @@ public class CanvasManager : MonoBehaviour
 #endif
     }
 
+    private void ResolveCanvasScripts()
+    {
+        if (gameCanvasScript == null && gameCanvas != null)
+        {
+            gameCanvasScript = gameCanvas.GetComponent<GameCanvas>();
+        }
+
+        if (menuCanvasScript == null && menuCanvas != null)
+        {
+            menuCanvasScript = menuCanvas.GetComponent<MenuCanvas>();
+        }
+    }
+
     private void Update() {
         /* Return from off-screen */
         if(Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2)){
@@ -92,6 +107,7 @@ public class CanvasManager : MonoBehaviour
     }
 
     public void GameToSetting() {
+        ResolveCanvasScripts();
         MainGameScene.instance.PausePlayer();
         // audioManager.PauseAllSound();
         audioManager.PauseAllAudioAndFadeOutBGM_Stage(AudioManager.BGM_STATE.FADE_OUT);
@@ -107,7 +123,10 @@ public class CanvasManager : MonoBehaviour
             Time.timeScale = 0f;
             gameCanvas.SetActive(false);
             menuCanvas.SetActive(true);
-            menuCanvasScript.SetFirstSelectedGameObject();
+            if (menuCanvasScript != null)
+            {
+                menuCanvasScript.SetFirstSelectedGameObject();
+            }
         } , "bgm"));
     }
  
